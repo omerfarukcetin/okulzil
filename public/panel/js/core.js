@@ -372,4 +372,9 @@ function saveBar(onSave, onCancel) {
     h('button', { class: 'btn primary', type: 'button', onclick: onSave }, icon('check', 'sm'), 'Kaydet'));
 }
 // Her sayfanın dış kabı: tek sütun, okunaklı genişlik
-function pageWrap(...kids) { return h('div', { class: 'page' }, kids); }
+function pageWrap(...kids) {
+  // Geniş ekranda 3+ grubu olan sayfalar iki sütuna yayılır (önizlemeli sayfalar hariç)
+  const el = h('div', { class: 'page' }, kids);
+  if (!el.querySelector('.look-layout') && el.querySelectorAll('.group').length >= 3) el.classList.add('cols');
+  return el;
+}
