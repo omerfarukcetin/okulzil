@@ -14,7 +14,10 @@
   function render(root) {
     const s = App.state;
     refs = {};
-    root.append(h('div', { class: 'page-head' }, h('div', {}, h('h1', { text: 'Ana sayfa' }), h('p', { id: 'homeDate' }))));
+    const wrap = h('div', { class: 'page wide' });
+    root.append(wrap);
+    root = wrap;
+    root.append(h('div', { class: 'page-head' }, h('div', { class: 'ph-text' }, h('h1', { text: 'Ana sayfa' }), h('p', { id: 'homeDate' }))));
 
     refs.notice = h('div');
     root.append(refs.notice);

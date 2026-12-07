@@ -91,6 +91,14 @@ const ICONS = {
   skip: '<path d="M5 4v16l10-8Z"/><path d="M19 5v14"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   up: '<path d="m6 15 6-6 6 6"/>',
+  left: '<path d="m15 6-6 6 6 6"/>',
+  right: '<path d="m9 6 6 6-6 6"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  cloud: '<path d="M7 19h10a4.5 4.5 0 1 0-.9-8.9A6 6 0 0 0 5 12.5 3.5 3.5 0 0 0 7 19Z"/>',
+  send: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/>',
+  link: '<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
+  download: '<path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/>',
+  quote: '<path d="M7 7h4v4c0 3-2 5-4 6M15 7h4v4c0 3-2 5-4 6"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
   palette: '<circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2" fill="currentColor"/><circle cx="12" cy="7.5" r="1.2" fill="currentColor"/><circle cx="16" cy="10" r="1.2" fill="currentColor"/><path d="M12 21a3 3 0 0 1 0-6h2a3 3 0 0 0 3-3"/>',
   school: '<path d="M2 9 12 4l10 5-10 5Z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/>',
@@ -294,3 +302,74 @@ function cycleTheme() {
   applyTheme();
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+
+// ================= ORTAK SAYFA BİLEŞENLERİ =================
+// Bütün sayfalar aynı iskeleti ve aynı ayar satırlarını kullanır.
+
+// Sayfa başlığı (isteğe bağlı geri düğmesi ve sağda işlemler)
+function pageHead(title, desc, opts = {}) {
+  return h('div', { class: 'page-head' },
+    h('div', { class: 'ph-text' },
+      opts.back ? h('button', { class: 'back', type: 'button', onclick: opts.back.onClick }, icon('left', 'sm'), opts.back.label) : null,
+      h('h1', { text: title }),
+      desc ? h('p', { text: desc }) : null),
+    opts.actions ? h('div', { class: 'row' }, opts.actions) : null);
+}
+// Ayar grubu: başlık + kart içinde satırlar + alt not
+function group(title, rows, foot) {
+  return h('section', { class: 'group' },
+    title ? h('h2', { class: 'group-title', text: title }) : null,
+    h('div', { class: 'group-card' }, rows),
+    foot ? h('p', { class: 'group-foot', text: foot }) : null);
+}
+// Tek ayar satırı: solda ad + açıklama, sağda kontrol ya da değer + ›
+function setRow({ icon: ic, title, sub, control, value, onClick, stack, danger }) {
+  const kids = [
+    ic ? h('span', { class: 'sr-ic' + (danger ? ' danger' : '') }, icon(ic, 'sm')) : null,
+    h('span', { class: 'sr-tx' }, h('span', { class: 'sr-tt' + (danger ? ' danger' : ''), text: title }), sub ? h('span', { class: 'sr-st', text: sub }) : null),
+    value != null ? h('span', { class: 'sr-val', text: value }) : null,
+    onClick ? icon('right', 'sm chev') : null
+  ];
+  if (stack) return h('div', { class: 'set-row stack' }, h('div', { class: 'row', style: { gap: '14px', flexWrap: 'nowrap' } }, kids), control);
+  if (onClick) return h('button', { class: 'set-row link', type: 'button', onclick: onClick }, kids);
+  return h('div', { class: 'set-row' }, kids, control ? h('span', { class: 'sr-ctl' }, control) : null);
+}
+// Açma / kapama satırı (değişince hemen kaydedilir)
+function switchRow(title, sub, checked, onChange, ic) {
+  const input = h('input', { type: 'checkbox', role: 'switch', class: 'sw', checked: !!checked, 'aria-label': title });
+  input.addEventListener('change', () => onChange(input.checked));
+  const lab = h('label', { class: 'set-row' },
+    ic ? h('span', { class: 'sr-ic' }, icon(ic, 'sm')) : null,
+    h('span', { class: 'sr-tx' }, h('span', { class: 'sr-tt', text: title }), sub ? h('span', { class: 'sr-st', text: sub }) : null),
+    h('span', { class: 'sr-ctl' }, input));
+  return lab;
+}
+// Açılır liste satırı
+function selectRow(title, sub, options, value, onChange) {
+  const sel = h('select', { class: 'sr-select', 'aria-label': title }, options.map(([v, l]) => h('option', { value: v, text: l, selected: String(v) === String(value) })));
+  sel.onchange = () => onChange(sel.value);
+  return setRow({ title, sub, control: sel });
+}
+// Yazı alanı satırı (etiket üstte, alan altta); yazmayı bırakınca kaydedilir
+function inputRow(title, sub, input, onSave) {
+  if (onSave) {
+    let t = null;
+    const fire = () => { clearTimeout(t); t = setTimeout(() => onSave(input.value), 600); };
+    input.addEventListener('input', fire);
+  }
+  if (!input.id) input.id = nextId();
+  return h('div', { class: 'set-row stack' },
+    h('label', { htmlFor: input.id, class: 'sr-tx' }, h('span', { class: 'sr-tt', text: title }), sub ? h('span', { class: 'sr-st', text: sub }) : null),
+    input);
+}
+// Kartın içinde serbest içerik
+function padBox(...kids) { return h('div', { class: 'set-pad' }, kids); }
+// Kaydedilmemiş değişiklik çubuğu (sadece ders saatlerinde kullanılır)
+function saveBar(onSave, onCancel) {
+  return h('div', { class: 'savebar', role: 'status' },
+    h('span', { class: 'grow', text: 'Kaydedilmemiş değişiklik var' }),
+    h('button', { class: 'btn ghost light', type: 'button', onclick: onCancel, text: 'Vazgeç' }),
+    h('button', { class: 'btn primary', type: 'button', onclick: onSave }, icon('check', 'sm'), 'Kaydet'));
+}
+// Her sayfanın dış kabı: tek sütun, okunaklı genişlik
+function pageWrap(...kids) { return h('div', { class: 'page' }, kids); }

@@ -42,27 +42,27 @@ Testler: `npm test`
 ```
 git pull
 ```
-sonra sunucuyu yeniden başlatın (`Ctrl+C`, `npm run server` ya da `npm start`). Açık olan TV panosu ve paneller yeni sürümü kendiliğinden algılayıp yenilenir (tören ya da alarm sürüyorsa bittikten sonra). Çalışan sürüm panelde **Ayarlar → Bağlantı** bölümünde yazar.
+sonra sunucuyu yeniden başlatın (`Ctrl+C`, `npm run server` ya da `npm start`). Açık olan TV panosu ve paneller yeni sürümü kendiliğinden algılayıp yenilenir (tören ya da alarm sürüyorsa bittikten sonra). Çalışan sürüm panelde **Ayarlar › Sistem ve yedekleme** sayfasında yazar.
 
 ## Kontrol paneli
 
 Telefon ve bilgisayarda aynı panel açılır (geniş ekranda yan menü, telefonda alt menü). Açık / koyu tema sağ üstteki düğmeyle değişir.
 
 - **Ana sayfa:** şu anki durum (ders / teneffüs ve kalan süre), sıradaki ziller, zil çal, zil atla, sesli anons, tören başlat, acil durum alarmları.
-- **Zil:** bugünkü program, programları düzenleme, **Hızlı oluştur** (ilk ders, ders süresi, teneffüs ve öğle arasından saatleri hesaplar), yeni program, teneffüs müziği, günün akışı.
-- **Törenler:** her tören tek kartta; "Ekranı aç / Başlat". Düzenle penceresinde zamanlama, sesin ne zaman başlayacağı, adımlar ve saygı duruşu ekranı.
-- **Duyurular:** duyurular, kayan yazı, nöbetçiler, menü (satır satır), medya yükleme.
-- **Ayarlar:** Genel (okul adı, toplanma alanı, PIN), Görünüm (canlı TV önizlemesiyle logo, tema, düzen, teneffüs görünümü, İstiklal Marşı ekranı — ay yıldız / görsel / bayrak videosu), Sesler, Takvim (ders günleri, tatiller, uzun tatiller), Sistem (adresler, TV'de ses testi, kurulum sihirbazı, kayıt).
+- **Zil:** bugünkü program, haftanın günlerine ve tarih aralıklarına göre program, ders saatleri, **Hızlı oluştur**, günün akışı.
+- **Törenler:** tören listesi ("Ekranı aç / Başlat"), tören ayrıntıları (zamanlama, ses, adımlar, saygı duruşu ekranı) ve İstiklal Marşı ekranı.
+- **Duyurular:** sadece TV'de görünen içerik: duyurular, kayan yazı, nöbetçiler, menü, geri sayımlar, günün sözü, medya.
+- **Ayarlar:** Okul bilgileri, Güvenlik, TV ekranı (tema, düzen, ekranda görünenler, teneffüs görünümü, karartma), Sesler, Takvim, Hava durumu, Telefona bildirim, Sistem ve yedekleme. Üstteki arama kutusuyla ayar bulunur (örn. "karartma", "logo").
 
-İlk açılışta **kurulum sihirbazı** okul adı, logo, ders saatleri, sesler, tema ve PIN'i adım adım sorar. Sonradan Ayarlar › Sistem'den yeniden açılabilir.
+Bütün sayfalar aynı düzendedir: başlık, kısa açıklama, gruplar halinde satırlar. Her ayar tek yerdedir ve **değiştirildiği anda kaydedilir** ("Kaydedildi" bildirimi çıkar). Tek istisna ders saatleridir: değişiklik yapınca altta "Kaydet" çubuğu çıkar, zil programı yanlışlıkla bozulmasın diye.
+
+İlk açılışta **kurulum sihirbazı** okul adı, logo, ders saatleri, sesler, tema ve PIN'i adım adım sorar. Sonradan Ayarlar › Kurulum sihirbazı'ndan yeniden açılabilir.
 
 ## Ses dosyaları
 
 Sesler panelden yüklenir: **Ayarlar › Sesler**. Her iş (giriş zili, öğretmen zili, çıkış zili, İstiklal Marşı, siren, anons sesi, alarmlar) için yüklenen seslerden biri seçilir; "Dinle" sesi telefonda çalar. Teneffüs müzikleri de aynı sayfadan yüklenir.
 
-Elle eklemek isterseniz dosyaları ayar klasöründeki `sounds/` klasörüne de koyabilirsiniz. Varsayılan dosya adları:
-
-`sounds/` klasörüne (ya da paneldeki **Ayarlar → Bağlantı** bölümünde yazan ses klasörüne) şu adlarla koyun:
+Elle eklemek isterseniz dosyaları ayar klasöründeki `sounds/` klasörüne (ya da paneldeki **Ayarlar › Sistem ve yedekleme** sayfasında yazan ses klasörüne) şu adlarla koyun:
 
 | Dosya | Ne için |
 |---|---|
@@ -105,15 +105,15 @@ Ekran açık kalıp 3 saat içinde komut gelmezse kendiliğinden kapanır.
 
 ### Tören ekranlarını özelleştirme
 
-Panelde **Törenler** sekmesinde:
+Panelde **Törenler** sayfasında:
 - **İstiklal Marşı ekranı:** üst yazı, başlık, arka plan rengi, tören adı, ay yıldız ya da yüklenen bir görsel (bayrak fotoğrafı, amblem), ilerleme çubuğu.
-- **Saygı duruşu ekranı** (her tören için ayrı, "Düzenle" içinde): başlık, üst yazı (boşsa tarih/saat), mesaj, görsel (örn. Atatürk fotoğrafı), siyah-beyaz görünüm, adımların gösterilmesi, arka plan rengi.
+- **Saygı duruşu ekranı** (her tören için ayrı, törenin ayrıntı sayfasında): başlık, üst yazı (boşsa tarih/saat), mesaj, görsel (örn. Atatürk fotoğrafı), siyah-beyaz görünüm, adımların gösterilmesi, arka plan rengi.
 
 Önizleme için töreni **Ekranı aç** ile açın; ses komut gelene kadar çalmaz.
 
 ## TV görünümü ve medya
 
-Panelde **Ekran** sekmesinden:
+Panelde **Ayarlar › TV ekranı** (logo için **Ayarlar › Okul bilgileri**, medya için **Duyurular**):
 - **Okul logosu:** PNG (şeffaf arka planlı önerilir), SVG, JPG, WEBP. Normal / Büyük boyut; koyu temada görünmeyen logolar için beyaz zemin seçeneği. Logo TV'de ve panelin üstünde görünür.
 - **Tema:** Gece, Gündüz, Okyanus, Orman, Bayrak, Kum, Yüksek kontrast. Vurgu rengi hazır renklerden ya da özel renk ile değiştirilebilir.
 - **Düzen:** Klasik (saat, zil, duyurular), Medya + bilgi (büyük video/afiş alanı + saat, zil, duyurular), Tam ekran medya (alt şeritte saat, duyuru, zil).
@@ -132,16 +132,16 @@ Panelin kendi teması sağ üstteki düğmeyle değişir: Otomatik (cihaza göre
 
 ## Hava durumu ve geri sayım
 
-- **Hava durumu:** Ayarlar › Genel'den şehir aranıp seçilir; TV'nin sağ üstünde sıcaklık ve gün içi en yüksek/en düşük görünür. Open-Meteo kullanılır (ücretsiz, anahtar gerekmez). Okul bilgisayarında internet yoksa görünmez, zil etkilenmez.
+- **Hava durumu:** Ayarlar › Hava durumu'ndan şehir aranıp seçilir; TV'nin sağ üstünde sıcaklık ve gün içi en yüksek/en düşük görünür. Open-Meteo kullanılır (ücretsiz, anahtar gerekmez). Okul bilgisayarında internet yoksa görünmez, zil etkilenmez.
 - **Geri sayım:** Duyurular sayfasından eklenir (örn. "LGS · 187 gün"). En yakın ikisi TV'de görünür; tarihi geçenler kendiliğinden kalkar.
 
 ## Günün sözü
 
-Her gün bir atasözü ya da deyim, anlamıyla TV'de görünür (Klasik düzende kart, diğer düzenlerde kayan yazıda). Duyurular sayfasından açılıp kapatılır; atasözü / deyim / ikisi / sadece kendi sözleriniz seçilebilir, kendi sözlerinizi ekleyebilirsiniz.
+Her gün bir atasözü ya da deyim, anlamıyla TV'de görünür (Klasik düzende kart, diğer düzenlerde kayan yazıda). TV'de gösterilmesi Ayarlar › TV ekranı'ndan açılıp kapatılır; içerik Duyurular sayfasındadır: atasözü / deyim / ikisi / sadece kendi sözleriniz seçilebilir, kendi sözlerinizi ekleyebilirsiniz.
 
 ## Ekran karartma
 
-Ayarlar › Görünüm › **Ekran karartma**: ilk dersten belirli süre önceye ve son dersten belirli süre sonrasına kadar TV açık, dışında siyah ekran (hafta sonu ve tatiller dahil). Törenler, alarmlar ve anonslar karartmayı her zaman açar. Panelden "Şimdi karart" / "Şimdi aç" (3 saatliğine) ve "Otomatiğe dön".
+Ayarlar › TV ekranı › **Ekran karartma**: ilk dersten belirli süre önceye ve son dersten belirli süre sonrasına kadar TV açık, dışında siyah ekran (hafta sonu ve tatiller dahil). Törenler, alarmlar ve anonslar karartmayı her zaman açar. Panelden "Şimdi karart" / "Şimdi aç" (3 saatliğine) ve "Otomatiğe dön".
 
 ## Telefona bildirim (Telegram)
 

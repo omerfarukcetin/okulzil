@@ -43,95 +43,89 @@
     if (!draft) draft = JSON.parse(JSON.stringify(c.programs));
     if (!editing || !draft[editing]) editing = c.activeProgram;
     const s = App.state;
-
-    root.append(h('div', { class: 'page-head' }, h('div', {}, h('h1', { text: 'Zil' }), h('p', { text: 'Ders saatleri, zil programları ve teneffüs müziği' }))));
-
-    // Bugün
-    const todayCard = h('div', { class: 'card' },
-      h('div', { class: 'card-head' }, h('div', {}, h('h2', { text: 'Bugün hangi program çalsın?' }), h('p', { text: s.day.schoolDay ? sourceText(s.day) + ' Buradan seçim sadece bugün için geçerli.' : 'Bugün ders yok: ' + s.day.reason }))),
-      segmented(Object.entries(c.programs).map(([id, p]) => [id, p.name]), s.day.programId, async (id) => {
-        await save(api('POST', '/program/today', { program: id }), 'Bugün: ' + c.programs[id].name);
-      }, 'block'));
-
-    root.append(h('div', { class: 'grid two' },
-      h('div', { class: 'grid' }, todayCard, rulesCard(), editorCard(), musicCard()),
-      h('div', { class: 'grid' }, timelineCard())));
+    root.append(pageWrap(
+      pageHead('Zil', 'Ders saatleri ve hangi gün hangi programın çalacağı'),
+      group('Bugün', [
+        setRow({ icon: 'bell', title: s.day.schoolDay ? s.day.programName : 'Bugün ders yok', sub: s.day.schoolDay ? sourceText(s.day) : s.day.reason }),
+        s.day.schoolDay ? h('div', { class: 'set-row stack' }, h('span', { class: 'sr-st', text: 'Sadece bugün için başka program seç:' }),
+          segmented(Object.entries(c.programs).map(([id, p]) => [id, p.name]), s.day.programId, async (id) => { await save(api('POST', '/program/today', { program: id }), 'Bugün: ' + c.programs[id].name); }, 'block')) : null]),
+      rulesGroups(),
+      editorGroup(),
+      timelineGroup()));
   }
 
   function sourceText(day) {
     const src = day.programSource;
-    if (src === 'today') return 'Bugün için elle seçildi.';
-    if (src === 'range') return '"' + (day.programSourceLabel || day.programName) + '" tarih aralığından geliyor.';
-    if (src === 'weekday') return DAYS[serverNow().getDay()] + ' günleri için ayarlı program.';
-    return 'Varsayılan program.';
+    if (src === 'today') return 'Bugün için elle seçildi';
+    if (src === 'range') return '"' + (day.programSourceLabel || day.programName) + '" tarih aralığından';
+    if (src === 'weekday') return DAYS[serverNow().getDay()] + ' günleri için ayarlı program';
+    return 'Varsayılan program';
   }
 
-  // Haftanın günlerine ve tarih aralıklarına program atama
-  function rulesCard() {
+  // Haftanın günlerine ve tarih aralıklarına program atama (anında kaydedilir)
+  function rulesGroups() {
     const c = App.config;
     const progs = Object.entries(c.programs);
     const dp = { ...(c.dayPrograms || {}) };
     const ranges = (c.rangePrograms || []).map((r) => ({ ...r }));
-    const saveRules = () => {
-      // Panelin elindeki ayarları da güncelle (sayfa yeniden çizilince eski hali görünmesin)
+    let tm = null;
+    const saveRules = (now) => {
       c.dayPrograms = { ...dp };
       c.rangePrograms = ranges.map((r) => ({ ...r }));
-      return save(api('PUT', '/program-rules', { dayPrograms: dp, rangePrograms: ranges }));
+      clearTimeout(tm);
+      const doIt = () => save(api('PUT', '/program-rules', { dayPrograms: dp, rangePrograms: ranges }), 'Kaydedildi');
+      if (now) return doIt();
+      tm = setTimeout(doIt, 600);
     };
     const days = [1, 2, 3, 4, 5, 6, 0].filter((n) => c.weekdays.includes(n));
-    const dayRows = h('div', { class: 'list-rows' }, days.map((n) => {
-      const sel = h('select', { 'aria-label': DAYS[n] + ' programı' },
-        h('option', { value: '', text: 'Varsayılan (' + c.programs[c.activeProgram].name + ')', selected: !dp[n] }),
-        progs.map(([id, p]) => h('option', { value: id, text: p.name, selected: dp[n] === id })));
-      sel.onchange = () => { if (sel.value) dp[n] = sel.value; else delete dp[n]; saveRules(); };
-      return h('div', { class: 'list-row' }, h('span', { style: { width: '92px', fontWeight: 600 }, text: DAYS[n] }), h('div', { class: 'grow' }, sel));
-    }));
-    const rangeBox = h('div', { class: 'list-rows' });
+    const dayRows = days.map((n) => selectRow(DAYS[n], null,
+      [['', 'Varsayılan (' + c.programs[c.activeProgram].name + ')'], ...progs.map(([id, p]) => [id, p.name])], dp[n] || '',
+      (v) => { if (v) dp[n] = v; else delete dp[n]; saveRules(true); }));
+    const rangeBox = h('div');
     const drawRanges = () => {
-      rangeBox.innerHTML = '';
-      if (!ranges.length) rangeBox.append(h('div', { class: 'small muted', text: 'Örn. sınav haftası boyunca "Sınav günü" programı çalsın.' }));
-      ranges.forEach((r, i) => {
-        const from = h('input', { type: 'date', value: r.from, 'aria-label': 'Başlangıç' });
-        const to = h('input', { type: 'date', value: r.to, 'aria-label': 'Bitiş' });
-        const sel = h('select', { 'aria-label': 'Program' }, progs.map(([id, p]) => h('option', { value: id, text: p.name, selected: r.program === id })));
-        const name = h('input', { value: r.name || '', placeholder: 'Ad (örn. Sınav haftası)', 'aria-label': 'Ad' });
-        from.onchange = () => { r.from = from.value; saveRules(); };
-        to.onchange = () => { r.to = to.value; saveRules(); };
-        sel.onchange = () => { r.program = sel.value; saveRules(); };
-        name.onchange = () => { r.name = name.value; saveRules(); };
-        rangeBox.append(h('div', { class: 'card', style: { padding: '12px', boxShadow: 'none', background: 'var(--surface-2)' } },
-          h('div', { class: 'row' }, h('div', { class: 'grow', style: { minWidth: '130px' } }, from), h('span', { class: 'muted', text: '→' }), h('div', { class: 'grow', style: { minWidth: '130px' } }, to)),
-          h('div', { class: 'row', style: { marginTop: '8px' } }, h('div', { class: 'grow', style: { minWidth: '130px' } }, sel), h('div', { class: 'grow', style: { minWidth: '130px' } }, name),
-            h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Sil', onclick: () => { ranges.splice(i, 1); drawRanges(); saveRules(); } }, icon('trash', 'sm')))));
-      });
-      rangeBox.append(h('button', { class: 'btn sm', style: { alignSelf: 'flex-start' }, type: 'button', onclick: () => {
-        const t = serverNow().toISOString().slice(0, 10);
-        ranges.push({ from: t, to: t, program: progs.find(([id]) => id !== c.activeProgram)?.[0] || c.activeProgram, name: '' });
-        drawRanges(); saveRules();
-      } }, icon('plus', 'sm'), 'Tarih aralığı ekle'));
+      rangeBox.replaceChildren(group('Tarih aralığına göre', [
+        ...ranges.map((r, i) => {
+          const from = h('input', { type: 'date', value: r.from, 'aria-label': 'Başlangıç' });
+          const to = h('input', { type: 'date', value: r.to, 'aria-label': 'Bitiş' });
+          const sel = h('select', { 'aria-label': 'Program' }, progs.map(([id, p]) => h('option', { value: id, text: p.name, selected: r.program === id })));
+          const name = h('input', { value: r.name || '', placeholder: 'Ad (örn. Sınav haftası)', 'aria-label': 'Ad' });
+          from.onchange = () => { r.from = from.value; saveRules(true); };
+          to.onchange = () => { r.to = to.value; saveRules(true); };
+          sel.onchange = () => { r.program = sel.value; saveRules(true); };
+          name.oninput = () => { r.name = name.value; saveRules(); };
+          return h('div', { class: 'set-row stack' },
+            h('div', { class: 'row', style: { flexWrap: 'nowrap' } }, h('div', { class: 'grow' }, name), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Sil', onclick: () => { ranges.splice(i, 1); drawRanges(); saveRules(true); } }, icon('trash', 'sm'))),
+            h('div', { class: 'row', style: { flexWrap: 'nowrap' } }, h('div', { class: 'grow' }, from), h('span', { class: 'muted', text: '→' }), h('div', { class: 'grow' }, to)),
+            sel);
+        }),
+        setRow({ icon: 'plus', title: 'Tarih aralığı ekle', sub: 'Örn. sınav haftası boyunca "Sınav günü" programı', onClick: () => {
+          const t = serverNow().toISOString().slice(0, 10);
+          ranges.push({ from: t, to: t, program: (progs.find(([id]) => id !== c.activeProgram) || progs[0])[0], name: '' });
+          drawRanges(); saveRules(true);
+        } })], 'Öncelik: bugüne seçim › tarih aralığı › haftanın günü › varsayılan.'));
     };
     drawRanges();
-    return h('div', { class: 'card' },
-      h('div', { class: 'card-head' }, h('div', {}, h('h2', { text: 'Otomatik program seçimi' }), h('p', { text: 'Program kendiliğinden değişsin. Öncelik: bugüne seçim › tarih aralığı › gün › varsayılan' }))),
-      h('div', { class: 'lbl', style: { marginTop: 0 }, text: 'Haftanın günlerine göre' }), dayRows,
-      h('div', { class: 'lbl', text: 'Tarih aralığına göre' }), rangeBox);
+    return [group('Haftanın günlerine göre', dayRows), rangeBox];
   }
 
-  function editorCard() {
+  // Ders saatleri: tek istisna, kaydet çubuğuyla kaydedilir
+  function editorGroup() {
     const c = App.config;
     const p = draft[editing];
-    const card = h('div', { class: 'card' });
-    card.addEventListener('input', () => { dirty = true; });
-    card.addEventListener('change', () => { dirty = true; });
-    const tabs = segmented(Object.entries(draft).map(([id, x]) => [id, x.name + (id === c.activeProgram ? ' ★' : '')]), editing, (id) => { editing = id; App.render(); });
-    const addProg = h('button', { class: 'btn sm', type: 'button', onclick: addProgram }, icon('plus', 'sm'), 'Yeni program');
-
+    const box = h('div');
+    const markDirty = () => { if (!dirty) { dirty = true; drawBar(); } };
+    const bar = h('div');
+    const drawBar = () => bar.replaceChildren(dirty ? saveBar(doSave, () => { draft = null; dirty = false; App.render(); }) : null);
+    const doSave = async (extra) => {
+      for (const x of Object.values(draft)) x.lessons.sort((a, b) => a.start.localeCompare(b.start));
+      const r = await save(api('PUT', '/programs', { programs: draft, ...(extra && extra.activeProgram ? extra : {}) }));
+      if (r.ok) { draft = null; dirty = false; await App.reloadConfig(); }
+    };
     const name = h('input', { value: p.name });
-    name.oninput = () => { p.name = name.value; };
-    const off = h('input', { type: 'number', min: 0, max: 10, value: p.teacherBellOffset || 0 });
-    off.oninput = () => { p.teacherBellOffset = Math.max(0, Math.min(10, Number(off.value) || 0)); };
-
-    const rows = h('div', { class: 'list-rows' });
+    name.oninput = () => { p.name = name.value; markDirty(); };
+    const off = h('input', { type: 'number', min: 0, max: 10, value: p.teacherBellOffset || 0, 'aria-label': 'Dakika' });
+    off.oninput = () => { p.teacherBellOffset = Math.max(0, Math.min(10, Number(off.value) || 0)); markDirty(); };
+    const rows = h('div', { class: 'set-pad list-rows' });
     const drawRows = () => {
       rows.innerHTML = '';
       p.lessons.forEach((l, i) => {
@@ -141,53 +135,37 @@
         }
         const st = h('input', { type: 'time', value: l.start, 'aria-label': (i + 1) + '. ders giriş' });
         const en = h('input', { type: 'time', value: l.end, 'aria-label': (i + 1) + '. ders çıkış' });
-        st.onchange = () => { l.start = st.value; drawRows(); };
-        en.onchange = () => { l.end = en.value; drawRows(); };
-        const del = h('button', { class: 'icon-btn', type: 'button', 'aria-label': (i + 1) + '. dersi sil', onclick: () => { p.lessons.splice(i, 1); dirty = true; drawRows(); } }, icon('trash', 'sm'));
-        rows.append(h('div', { class: 'lesson-row' }, h('span', { class: 'n', text: (i + 1) + '. ders' }), st, en, del));
+        st.onchange = () => { l.start = st.value; markDirty(); drawRows(); };
+        en.onchange = () => { l.end = en.value; markDirty(); drawRows(); };
+        rows.append(h('div', { class: 'lesson-row' }, h('span', { class: 'n', text: (i + 1) + '. ders' }), st, en,
+          h('button', { class: 'icon-btn', type: 'button', 'aria-label': (i + 1) + '. dersi sil', onclick: () => { p.lessons.splice(i, 1); markDirty(); drawRows(); } }, icon('trash', 'sm'))));
       });
-      if (!p.lessons.length) rows.append(h('div', { class: 'empty', text: 'Ders yok. "Hızlı oluştur" ile saatleri tek seferde girebilirsiniz.' }));
+      if (!p.lessons.length) rows.append(h('div', { class: 'muted', text: 'Ders yok. "Hızlı oluştur" ile saatleri tek seferde girin.' }));
     };
     drawRows();
-
-    const addLesson = () => {
-      const last = p.lessons[p.lessons.length - 1];
-      p.lessons.push(last ? { start: fromMin(toMin(last.end) + 10), end: fromMin(toMin(last.end) + 50) } : { start: '08:10', end: '08:50' });
-      dirty = true;
-      drawRows();
-    };
-    const doSave = async (extra) => {
-      for (const x of Object.values(draft)) x.lessons.sort((a, b) => a.start.localeCompare(b.start));
-      const r = await save(api('PUT', '/programs', { programs: draft, ...extra }));
-      if (r.ok) { draft = null; dirty = false; await App.reloadConfig(); }
-    };
     const isActive = editing === c.activeProgram;
-
-    card.append(
-      h('div', { class: 'card-head' }, h('div', {}, h('h2', { text: 'Programlar' }), h('p', { text: '★ varsayılan program (her gün bu çalar)' })), addProg),
-      tabs,
-      h('div', { class: 'grid two', style: { marginTop: '14px', gap: '12px' } }, field('Program adı', name), field('Öğretmen zili (dersten kaç dk önce)', off, '0 = öğretmen zili çalmaz')),
-      toggle('Sessiz program', p.silent, (v) => { p.silent = v; }, 'Zil çalmaz, sadece TV\'de geri sayım görünür (sınav günleri için)'),
-      h('div', { class: 'divider' }),
-      rows,
-      h('div', { class: 'row', style: { marginTop: '12px' } },
-        h('button', { class: 'btn', type: 'button', onclick: addLesson }, icon('plus', 'sm'), 'Ders ekle'),
-        h('button', { class: 'btn', type: 'button', onclick: () => genSheet(p, drawRows) }, icon('wand', 'sm'), 'Hızlı oluştur')),
-      h('div', { class: 'divider' }),
-      h('div', { class: 'row between' },
-        h('div', { class: 'row' },
-          !isActive ? h('button', { class: 'btn ghost', type: 'button', onclick: () => doSave({ activeProgram: editing }) }, '★ Varsayılan yap') : null,
-          !isActive && Object.keys(draft).length > 1 ? h('button', { class: 'btn ghost', type: 'button', onclick: async () => {
-            if (!(await confirmBox({ title: p.name + ' silinsin mi?', text: 'Bu program kalıcı olarak silinir.', ok: 'Sil', danger: true }))) return;
-            delete draft[editing]; editing = c.activeProgram; doSave();
-          } }, icon('trash', 'sm'), 'Sil') : null),
-        h('div', { class: 'row' },
-          h('button', { class: 'btn ghost', type: 'button', onclick: () => { draft = null; dirty = false; App.render(); } }, 'Vazgeç'),
-          h('button', { class: 'btn primary', type: 'button', onclick: () => doSave() }, icon('check', 'sm'), 'Kaydet'))));
-    return card;
+    box.append(
+      group('Programlar', [
+        h('div', { class: 'set-row stack' }, segmented(Object.entries(draft).map(([id, x]) => [id, x.name + (id === c.activeProgram ? ' ★' : '')]), editing, (id) => { editing = id; App.render(); }, 'block')),
+        inputRow('Program adı', null, name),
+        setRow({ title: 'Öğretmen zili', sub: 'Dersten kaç dakika önce (0 = çalmaz)', control: off }),
+        switchRow('Sessiz program', 'Zil çalmaz, sadece TV\'de geri sayım (sınav günleri için)', p.silent, (v) => { p.silent = v; markDirty(); }),
+        isActive ? setRow({ title: 'Varsayılan program', value: 'Evet ★' }) : setRow({ icon: 'check', title: 'Varsayılan program yap', sub: 'Kural yoksa her gün bu program çalar', onClick: () => doSave({ activeProgram: editing }) }),
+        setRow({ icon: 'plus', title: 'Yeni program', sub: 'Şu anki programın kopyası olarak', onClick: () => addProgram(markDirty) }),
+        !isActive && Object.keys(draft).length > 1 ? setRow({ icon: 'trash', title: 'Bu programı sil', danger: true, onClick: async () => {
+          if (!(await confirmBox({ title: p.name + ' silinsin mi?', text: 'Bu program kalıcı olarak silinir.', ok: 'Sil', danger: true }))) return;
+          delete draft[editing]; editing = c.activeProgram; doSave();
+        } }) : null]),
+      group('Ders saatleri · ' + p.name, [rows,
+        setRow({ icon: 'plus', title: 'Ders ekle', onClick: () => { const last = p.lessons[p.lessons.length - 1]; p.lessons.push(last ? { start: fromMin(toMin(last.end) + 10), end: fromMin(toMin(last.end) + 50) } : { start: '08:10', end: '08:50' }); markDirty(); drawRows(); } }),
+        setRow({ icon: 'wand', title: 'Hızlı oluştur', sub: 'Ders süresi ve teneffüslerden saatleri hesaplar', onClick: () => genSheet(p, () => { markDirty(); drawRows(); }) })],
+      'Ders saatlerindeki değişiklikler "Kaydet"e basınca geçerli olur.'),
+      bar);
+    drawBar();
+    return box;
   }
 
-  function addProgram() {
+  function addProgram(markDirty) {
     const name = h('input', { placeholder: 'Örn. Cuma programı' });
     let s;
     const ok = () => {
@@ -199,12 +177,11 @@
       dirty = true;
       s.close();
       App.render();
-      toast('Program oluşturuldu, kaydetmeyi unutmayın');
     };
     s = sheet({ title: 'Yeni program', size: 'sm', body: field('Program adı', name, 'Şu an açık olan programın saatleri kopyalanır.'), foot: [h('button', { class: 'btn', type: 'button', text: 'Vazgeç', onclick: () => s.close() }), h('button', { class: 'btn primary', type: 'button', text: 'Oluştur', onclick: ok })] });
   }
 
-  function genSheet(p, redraw) {
+  function genSheet(p, done) {
     const prev = h('div');
     const form = App.genForm({ start: p.lessons[0] ? p.lessons[0].start : '08:10' }, (o) => { prev.replaceChildren(App.lessonPreview(App.genLessons(o))); });
     prev.append(App.lessonPreview(App.genLessons(form.get())));
@@ -213,34 +190,31 @@
       title: 'Hızlı oluştur',
       body: [form.el, h('div', { class: 'section-title', text: 'Önizleme' }), prev],
       foot: [h('button', { class: 'btn', type: 'button', text: 'Vazgeç', onclick: () => s.close() }),
-        h('button', { class: 'btn primary', type: 'button', text: 'Saatleri uygula', onclick: () => { p.lessons = App.genLessons(form.get()); dirty = true; s.close(); redraw(); toast('Saatler oluşturuldu, kaydetmeyi unutmayın'); } })]
+        h('button', { class: 'btn primary', type: 'button', text: 'Saatleri uygula', onclick: () => { p.lessons = App.genLessons(form.get()); s.close(); done(); } })]
     });
   }
 
-  function musicCard() {
-    const c = App.config;
-    return h('div', { class: 'card' },
-      toggle('Teneffüslerde müzik çal', c.breakMusic, async (v) => { c.breakMusic = v; await save(api('PUT', '/settings', { breakMusic: v })); }, 'Öğretmen ziliyle birlikte kendiliğinden durur'),
-      h('button', { class: 'btn sm ghost', type: 'button', onclick: () => App.go('set', 'sounds') }, icon('music', 'sm'), 'Müzikleri yönet'));
-  }
-
-  function timelineCard() {
+  function timelineGroup() {
     const s = App.state;
     const d = serverNow();
     const hm = pad(d.getHours()) + ':' + pad(d.getMinutes());
     const items = s.day.events.filter((e) => e.kind !== 'music');
     let nextMarked = false;
-    const list = h('div', { class: 'timeline' }, items.map((e) => {
+    const list = h('div', { class: 'set-pad timeline' }, items.map((e) => {
       const past = e.time <= hm;
       const isNext = !past && !nextMarked && (nextMarked = true);
       return h('div', { class: 'tl-item' + (past ? ' past' : '') + (isNext ? ' now' : '') },
         h('span', { class: 't', text: e.time }), h('span', { class: 'l', text: e.label }),
         s.skipNext === e.key ? h('span', { class: 'chip warn', text: 'atlanacak' }) : e.kind === 'ceremony' ? h('span', { class: 'chip primary', text: 'Tören' }) : null);
     }));
-    return h('div', { class: 'card' },
-      h('div', { class: 'card-head' }, h('div', {}, h('h2', { text: 'Bugünün akışı' }), h('p', { text: s.day.schoolDay ? s.day.programName + (s.day.silent ? ' · sessiz' : '') : 'Bugün ders yok: ' + s.day.reason }))),
-      items.length ? list : h('div', { class: 'empty', text: 'Bugün zil yok.' }));
+    const det = h('details', { class: 'group-card' }, h('summary', { class: 'set-row link', style: { listStyle: 'none' } }, h('span', { class: 'sr-ic' }, icon('list', 'sm')),
+      h('span', { class: 'sr-tx' }, h('span', { class: 'sr-tt', text: 'Bugünün akışı' }), h('span', { class: 'sr-st', text: items.length + ' olay · ' + (s.day.schoolDay ? s.day.programName : s.day.reason) })), icon('down', 'sm chev')),
+      items.length ? list : h('div', { class: 'set-pad muted', text: 'Bugün zil yok.' }));
+    if (timelineOpen) det.open = true;
+    det.addEventListener('toggle', () => { timelineOpen = det.open; });
+    return h('section', { class: 'group' }, h('h2', { class: 'group-title', text: 'Günün akışı' }), det);
   }
+  let timelineOpen = false;
 
   // Kaydedilmemiş değişiklik yoksa canlı durumla yeniden çiz
   App.pages.bell = {

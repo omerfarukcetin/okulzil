@@ -43,38 +43,27 @@
     b.duty = b.duty || [];
     b.menu = b.menu || [];
     b.countdowns = b.countdowns || [];
-
-    root.append(h('div', { class: 'page-head' }, h('div', {}, h('h1', { text: 'Duyurular' }), h('p', { text: 'Yazdıklarınız birkaç saniye içinde TV\'lerde görünür.' }))));
-
     const ticker = h('input', { value: b.ticker || '', placeholder: 'Örn. Yarın veli toplantısı 14:00\'te' });
     ticker.oninput = () => { b.ticker = ticker.value; saveBoard(); };
-
-    const left = h('div', { class: 'grid' },
-      h('div', { class: 'card' }, h('div', { class: 'card-head' }, h('div', {}, h('h2', { text: 'Duyurular' }), h('p', { text: 'TV\'de sırayla 10 saniyede bir değişir' }))),
-        rowsEditor({ list: b.announcements, make: () => '', empty: 'Henüz duyuru yok.', addLabel: 'Duyuru ekle', cols: [[null, 'Duyuru metni']] })),
-      h('div', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', { text: 'Kayan yazı' })), ticker),
-      h('div', { class: 'card' }, h('div', { class: 'card-head' }, h('div', {}, h('h2', { text: 'Geri sayımlar' }), h('p', { text: 'TV\'de en yakın iki tanesi görünür: "LGS · 187 gün"' }))),
-        rowsEditor({ list: b.countdowns, make: () => ({ title: '', date: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10) }), empty: 'Henüz geri sayım yok.', addLabel: 'Geri sayım ekle', cols: [['title', 'Etkinlik (örn. LGS)'], ['date', 'Tarih', '170px', 'date']] })),
-      h('div', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', { text: 'Nöbetçi öğretmenler' })),
-        rowsEditor({ list: b.duty, make: () => ({ place: '', name: '' }), empty: 'Henüz nöbetçi yok.', addLabel: 'Nöbetçi ekle', cols: [['place', 'Yer (örn. Zemin kat)', '160px'], ['name', 'Öğretmen']] })),
-      h('div', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', { text: 'Günün menüsü' })),
-        rowsEditor({ list: b.menu, make: () => '', empty: 'Menü girilmedi.', addLabel: 'Yemek ekle', cols: [[null, 'Yemek']] })));
-
-    root.append(h('div', { class: 'grid two' }, left, h('div', { class: 'grid' }, quoteCard(), mediaCard())));
+    root.append(pageWrap(pageHead('Duyurular', 'TV\'de görünen içerik. Yazdıklarınız birkaç saniye içinde TV\'ye yansır.'),
+      group('Duyurular', [padBox(rowsEditor({ list: b.announcements, make: () => '', empty: 'Henüz duyuru yok.', addLabel: 'Duyuru ekle', cols: [[null, 'Duyuru metni']] }))], 'TV\'de sırayla 10 saniyede bir değişir.'),
+      group('Kayan yazı', [h('div', { class: 'set-row stack' }, ticker)]),
+      group('Nöbetçi öğretmenler', [padBox(rowsEditor({ list: b.duty, make: () => ({ place: '', name: '' }), empty: 'Henüz nöbetçi yok.', addLabel: 'Nöbetçi ekle', cols: [['place', 'Yer (örn. Zemin kat)', '160px'], ['name', 'Öğretmen']] }))]),
+      group('Günün menüsü', [padBox(rowsEditor({ list: b.menu, make: () => '', empty: 'Menü girilmedi.', addLabel: 'Yemek ekle', cols: [[null, 'Yemek']] }))]),
+      group('Geri sayımlar', [padBox(rowsEditor({ list: b.countdowns, make: () => ({ title: '', date: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10) }), empty: 'Henüz geri sayım yok.', addLabel: 'Geri sayım ekle', cols: [['title', 'Etkinlik (örn. LGS)'], ['date', 'Tarih', '170px', 'date']] }))], 'En yakın ikisi TV\'de görünür: "LGS · 187 gün".'),
+      quoteGroup(),
+      mediaGroup(),
+      h('p', { class: 'group-foot', style: { marginTop: '18px' } }, 'Bu kutuların TV\'de görünüp görünmeyeceği: ', h('button', { class: 'back', style: { display: 'inline-flex', margin: 0 }, type: 'button', onclick: () => App.go('set', 'tv') }, 'Ayarlar › TV ekranı'))));
   }
 
-  // ---------- Günün sözü ----------
-  function quoteCard() {
+  // ---------- Günün sözü (içerik) ----------
+  function quoteGroup() {
     const q = { enabled: true, kinds: 'both', showMeaning: true, custom: [], ...(App.config.quote || {}) };
-    const putQ = (patch, msg) => { Object.assign(q, patch); App.config.quote = { ...q }; return save(api('PUT', '/quote', patch), msg === undefined ? null : msg); };
+    const putQ = (patch, msg) => { Object.assign(q, patch); App.config.quote = { ...q }; return save(api('PUT', '/quote', patch), msg === undefined ? 'Kaydedildi' : msg); };
     const today = App.state.quote;
-    const prev = h('div', { class: 'card', style: { boxShadow: 'none', background: 'var(--surface-2)', marginTop: '12px' } },
-      h('div', { class: 'small muted', text: 'Bugün TV\'de' }),
-      today ? [h('div', { style: { fontWeight: 700, fontSize: '17px', marginTop: '4px' }, text: today.text }), today.meaning ? h('div', { class: 'small muted', text: today.meaning }) : null, h('span', { class: 'chip', style: { marginTop: '8px' }, text: today.kind })]
-        : h('div', { class: 'small', text: 'Kapalı' }));
     let saveT = null;
     const custom = q.custom.map((x) => ({ ...x }));
-    const saveCustom = () => { clearTimeout(saveT); saveT = setTimeout(() => putQ({ custom: custom.filter((x) => x.text.trim()) }, 'Kaydedildi'), 700); };
+    const saveCustom = () => { clearTimeout(saveT); saveT = setTimeout(() => putQ({ custom: custom.filter((x) => x.text.trim()) }), 700); };
     const box = h('div', { class: 'list-rows' });
     const draw = () => {
       box.innerHTML = '';
@@ -87,20 +76,16 @@
       box.append(h('button', { class: 'btn sm', style: { alignSelf: 'flex-start' }, type: 'button', onclick: () => { custom.push({ text: '', meaning: '' }); draw(); } }, icon('plus', 'sm'), 'Kendi sözünü ekle'));
     };
     draw();
-    return h('div', { class: 'card' },
-      h('div', { class: 'card-head' }, h('div', {}, h('h2', { text: 'Günün sözü' }), h('p', { text: 'Her gün bir atasözü ya da deyim, anlamıyla birlikte' }))),
-      toggle('TV\'de göster', q.enabled, (v) => putQ({ enabled: v }, v ? 'Günün sözü açık' : 'Günün sözü kapalı')),
-      h('div', { class: 'lbl', text: 'Neler gösterilsin?' }),
-      segmented([['both', 'Atasözü + deyim'], ['atasozu', 'Atasözü'], ['deyim', 'Deyim'], ['custom', 'Sadece benimkiler']], q.kinds, (v) => putQ({ kinds: v }, 'Kaydedildi'), 'block'),
-      toggle('Anlamını da göster', q.showMeaning !== false, (v) => putQ({ showMeaning: v })),
-      prev,
-      h('details', { class: 'more' }, h('summary', { text: 'Kendi sözlerim (' + custom.filter((x) => x.text).length + ')' }), h('p', { class: 'small muted', text: 'Eklediğiniz sözler de sıraya girer (ör. Atatürk\'ün sözleri, okulun sloganı).' }), box));
+    return group('Günün sözü', [
+      setRow({ icon: 'quote', title: today ? today.text : 'TV\'de kapalı', sub: today ? (today.meaning || today.kind) : 'Açmak için: Ayarlar › TV ekranı › Günün sözü' }),
+      selectRow('Neler gösterilsin?', null, [['both', 'Atasözü ve deyim'], ['atasozu', 'Sadece atasözü'], ['deyim', 'Sadece deyim'], ['custom', 'Sadece benim sözlerim']], q.kinds, (v) => putQ({ kinds: v })),
+      switchRow('Anlamını da göster', null, q.showMeaning !== false, (v) => putQ({ showMeaning: v })),
+      h('div', { class: 'set-row stack' }, h('span', { class: 'sr-tt', text: 'Kendi sözlerim' }), h('span', { class: 'sr-st', text: 'Eklediğiniz sözler de sıraya girer (örn. Atatürk\'ün sözleri, okulun sloganı).' }), box)]);
   }
 
   // ---------- Medya ----------
-  function mediaCard() {
+  function mediaGroup() {
     const c = App.config;
-    const card = h('div', { class: 'card' });
     const prog = h('div', { class: 'progress hidden' }, h('div'));
     const progText = h('div', { class: 'small muted' });
     const doUpload = async (files) => {
@@ -153,12 +138,10 @@
     const d = c.display;
     let hint = null;
     if (list.length && d.layout === 'classic') {
-      hint = h('div', { class: 'notice', style: { marginTop: '12px', marginBottom: 0 } }, icon('info'), h('div', {}, h('b', { text: 'Medya TV\'de görünmüyor' }), 'TV şu an Klasik düzende. ',
+      hint = h('div', { class: 'notice', style: { marginTop: '12px', marginBottom: 0 } }, icon('info'), h('div', {}, h('b', { text: 'Medya TV\'de görünmüyor' }), 'TV şu an Klasik düzende. ', h('br'),
         h('button', { class: 'btn sm', style: { marginTop: '8px' }, type: 'button', onclick: async () => { await save(api('PUT', '/display', { layout: 'media' }), 'Düzen: Medya + bilgi'); App.reloadConfig(); } }, 'Medya + bilgi düzenine geç')));
     }
-    card.append(...[h('div', { class: 'card-head' }, h('div', {}, h('h2', { text: 'Medya' }), h('p', { text: 'Etkinlik videoları, resimler ve afişler TV\'de sırayla gösterilir' }))),
-      dz, hint, list.length ? h('div', { style: { marginTop: '8px' } }, items) : null].filter(Boolean));
-    return card;
+    return group('Medya', [padBox(dz, hint, list.length ? h('div', { style: { marginTop: '8px' } }, items) : null)], 'Etkinlik videoları, resimler ve afişler TV\'de sırayla gösterilir.');
   }
 
   App.pages.board = { render };
