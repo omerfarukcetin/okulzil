@@ -339,7 +339,8 @@
     "showMenu": true,
     "mediaOnlyBreaks": false,
     "logo": null,
-    "logoSize": "normal",
+    "logoSize": "medium",
+    "nameSize": "medium",
     "logoBg": false,
     "status": {
       "enabled": true,

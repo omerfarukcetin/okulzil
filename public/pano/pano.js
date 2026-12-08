@@ -250,7 +250,9 @@
       img.classList.toggle('hide', !logoSrc);
       img.onerror = () => img.classList.add('hide');
     });
-    document.body.classList.toggle('logo-big', d.logoSize === 'big');
+    const sz = (v) => ({ normal: 'medium', big: 'large' }[v] || v || 'medium');
+    document.body.dataset.logo = sz(d.logoSize);
+    document.body.dataset.name = sz(d.nameSize);
     document.body.classList.toggle('logo-bg', !!d.logoBg);
     all('js-duty-card').forEach((e) => e.classList.toggle('hide', d.showDuty === false));
     all('js-menu-card').forEach((e) => e.classList.toggle('hide', d.showMenu === false));

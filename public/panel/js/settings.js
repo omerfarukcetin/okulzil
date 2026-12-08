@@ -10,6 +10,8 @@
     return save(api('PUT', '/display', patch), msg);
   };
 
+  const SIZES = [['small', 'Küçük'], ['medium', 'Orta'], ['large', 'Büyük']];
+  const sz = (v) => ({ normal: 'medium', big: 'large' }[v] || v || 'medium');
   const THEMES = [
     ['dark', 'Gece', '#0E1A2B', '#15233A', '#F2A93B'], ['light', 'Gündüz', '#EEF1F5', '#FFFFFF', '#F2A93B'],
     ['ocean', 'Okyanus', '#0B2545', '#13315C', '#6CA8FF'], ['forest', 'Orman', '#0F2A22', '#163A2F', '#4FC3A1'],
@@ -26,7 +28,7 @@
 
   // ---------- Arama dizini ----------
   const INDEX = [
-    ['Okul adı', 'okul ismi ad', 'school'], ['Okul logosu', 'logo amblem', 'school'], ['Toplanma alanı', 'acil deprem yangın toplanma', 'school'],
+    ['Okul adı', 'okul ismi ad', 'school'], ['Okul logosu', 'logo amblem boyut küçük büyük', 'school'], ['Okul adı ve logo boyutu', 'boyut büyüklük küçük orta büyük yazı', 'school'], ['Toplanma alanı', 'acil deprem yangın toplanma', 'school'],
     ['PIN değiştir', 'pin şifre parola güvenlik', 'security'],
     ['TV teması', 'tema renk koyu açık gece gündüz', 'tv'], ['Vurgu rengi', 'renk vurgu', 'tv'], ['Ekran düzeni', 'düzen medya klasik tam ekran', 'tv'],
     ['Ekranda görünenler', 'nöbetçi menü hava geri sayım günün sözü atasözü deyim medya', 'tv'],
@@ -103,7 +105,8 @@
             if (r.ok) App.reloadConfig();
           } }, icon('upload', 'sm'), d.logo ? 'Değiştir' : 'Logo yükle'),
           d.logo ? h('button', { class: 'btn sm ghost', type: 'button', onclick: async () => { await save(api('DELETE', '/logo'), 'Logo kaldırıldı'); App.reloadConfig(); } }, 'Kaldır') : null))),
-        setRow({ title: 'Logo boyutu', control: segmented([['normal', 'Normal'], ['big', 'Büyük']], d.logoSize || 'normal', (v) => putDisplay({ logoSize: v })) }),
+        setRow({ title: 'Logo boyutu', sub: 'TV\'deki logo', control: segmented(SIZES, sz(d.logoSize), (v) => putDisplay({ logoSize: v })) }),
+        setRow({ title: 'Okul adı boyutu', sub: 'TV\'deki okul adı yazısı', control: segmented(SIZES, sz(d.nameSize), (v) => putDisplay({ nameSize: v })) }),
         switchRow('Logonun arkasına beyaz zemin', 'Koyu temada görünmeyen logolar için', d.logoBg, (v) => putDisplay({ logoBg: v }))],
       'Şeffaf arka planlı PNG en iyi sonucu verir.')));
   }

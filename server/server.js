@@ -581,7 +581,7 @@ function startServer({ dataDir, port, bundledSoundsDir }) {
       if (['classic', 'media', 'fullmedia'].includes(b.layout)) d.layout = b.layout;
       if (typeof b.accent === 'string' && /^#[0-9a-fA-F]{6}$/.test(b.accent)) d.accent = b.accent;
       for (const k of ['showDuty', 'showMenu', 'mediaOnlyBreaks', 'showWeather', 'showCountdown']) if (typeof b[k] === 'boolean') d[k] = b[k];
-      if (['normal', 'big'].includes(b.logoSize)) d.logoSize = b.logoSize;
+      for (const k of ['logoSize', 'nameSize']) if (['small', 'medium', 'large'].includes(b[k])) d[k] = b[k];
       if (typeof b.logoBg === 'boolean') d.logoBg = b.logoBg;
       if (b.anthemScreen && typeof b.anthemScreen === 'object') {
         const before = { ...(d.anthemScreen || {}) };

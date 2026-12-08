@@ -25,10 +25,16 @@ body[data-theme="contrast"] .card, body[data-theme="contrast"] .chip, body[data-
 .top { display: flex; justify-content: space-between; align-items: center; }
 .brand { display: flex; align-items: center; gap: 16px; }
 .logo { height: 56px; width: auto; max-width: 240px; object-fit: contain; display: block; }
-body.logo-big .top .logo { height: 80px; max-width: 320px; }
+body[data-logo="small"] .top .logo { height: 40px; max-width: 160px; }
+body[data-logo="large"] .top .logo { height: 80px; max-width: 320px; }
+body[data-logo="small"] .band .logo { height: 34px; }
+body[data-logo="large"] .band .logo { height: 64px; }
 .logo.small { height: 40px; max-width: 120px; align-self: center; }
 .logo-bg .logo { background: #fff; padding: 6px; border-radius: 10px; }
-.school { font-size: 26px; font-weight: 700; }
+.school { font-size: 26px; font-weight: 700; min-width: 0; max-width: 720px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brand { min-width: 0; }
+body[data-name="small"] .school { font-size: 20px; }
+body[data-name="large"] .school { font-size: 34px; }
 .date { font-size: 22px; color: var(--muted); }
 .card { background: var(--card); border-radius: 20px; padding: 24px 28px; display: flex; flex-direction: column; gap: 12px; }
 .clock-card { padding: 30px 36px; gap: 6px; }
