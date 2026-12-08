@@ -39,10 +39,11 @@ Testler: `npm test`
 
 ### Güncelleme
 
-```
-git pull
-```
-sonra sunucuyu yeniden başlatın (`Ctrl+C`, `npm run server` ya da `npm start`). Açık olan TV panosu ve paneller yeni sürümü kendiliğinden algılayıp yenilenir (tören ya da alarm sürüyorsa bittikten sonra). Çalışan sürüm panelde **Ayarlar › Sistem ve yedekleme** sayfasında yazar.
+Proje klasöründeki **`guncelle.bat`** dosyasına çift tıklayın. Açık programı kapatır, yeni sürümü GitHub'dan indirir, gerekirse paketleri kurar ve programı yeniden açar. Ayarlar, sesler ve medya bu işlemden etkilenmez (onlar ayrı bir klasörde saklanır).
+
+Programı sadece açmak için **`baslat.bat`** kullanılır. Masaüstüne kısayol için dosyaya sağ tıklayın › **Gönder › Masaüstü (kısayol oluştur)**.
+
+Elle yapmak isterseniz: `git pull`, `npm install`, sonra programı yeniden başlatın. Açık olan TV panosu ve paneller yeni sürümü kendiliğinden algılayıp yenilenir (tören ya da alarm sürüyorsa bittikten sonra). Çalışan sürüm panelde **Ayarlar › Sistem ve yedekleme** sayfasında yazar.
 
 ## Kontrol paneli
 
