@@ -1,52 +1,52 @@
 @echo off
-chcp 65001 >nul
-title Okul Zil - Güncelleme
-rem Güncelleme bu dosyanın kendisini de değiştirebilir; bu yüzden geçici bir kopyasından çalışır.
+rem Okul Zil - guncelleme. (Bu dosyada bilerek Turkce harf kullanilmadi.)
+title Okul Zil - Guncelleme
+rem Guncelleme bu dosyanin kendisini de degistirebilir; bu yuzden gecici bir kopyasindan calisir.
 if not "%~1"=="calis" (
   copy /y "%~f0" "%TEMP%\okulzil-guncelle.bat" >nul
-  "%TEMP%\okulzil-guncelle.bat" calis "%~dp0"
+  "%TEMP%\okulzil-guncelle.bat" calis "%~dp0."
   exit /b
 )
 cd /d "%~2"
 
 echo.
 echo  ==========================================
-echo    Okul Zil ve Pano - Güncelleme
+echo    Okul Zil ve Pano - Guncelleme
 echo  ==========================================
 echo.
 
-echo [1/4] Açık olan program kapatılıyor...
+echo [1/4] Acik olan program kapatiliyor...
 taskkill /IM electron.exe /F >nul 2>&1
 timeout /t 2 /nobreak >nul
 
-echo [2/4] Yeni sürüm indiriliyor...
+echo [2/4] Yeni surum indiriliyor...
 git fetch origin
 if errorlevel 1 goto hata_git
-rem Ayarlar, sesler ve medya bu klasörde değil; aşağıdaki komut onlara dokunmaz.
+rem Ayarlar, sesler ve medya bu klasorde degil; asagidaki komut onlara dokunmaz.
 git reset --hard origin/main
 if errorlevel 1 goto hata_git
 
 echo [3/4] Gerekli paketler kontrol ediliyor...
-call npm install --no-audit --no-fund
+call npm.cmd install --no-audit --no-fund
 if errorlevel 1 goto hata_npm
 
-echo [4/4] Program açılıyor...
-start "Okul Zil" /min cmd /c "npm start"
+echo [4/4] Program aciliyor...
+call baslat.bat
 echo.
-echo  Tamam. Bu pencere birkaç saniye içinde kapanacak.
+echo  Tamam. Bu pencere birkac saniye icinde kapanacak.
 timeout /t 4 >nul
 exit /b 0
 
 :hata_git
 echo.
-echo  HATA: Güncelleme indirilemedi. İnternet bağlantısını kontrol edin.
-echo  Eski sürüm açılıyor...
-start "Okul Zil" /min cmd /c "npm start"
+echo  HATA: Guncelleme indirilemedi. Internet baglantisini kontrol edin.
+echo  Eski surum aciliyor...
+call baslat.bat
 pause
 exit /b 1
 
 :hata_npm
 echo.
-echo  HATA: Paketler kurulamadı. İnternet bağlantısını kontrol edin.
+echo  HATA: Paketler kurulamadi. Internet baglantisini kontrol edin.
 pause
 exit /b 1
