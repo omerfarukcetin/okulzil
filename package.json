@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "adm-zip": "^0.5.18",
+    "electron-updater": "^6.8.11",
     "express": "^4.21.2"
   },
   "devDependencies": {
@@ -53,6 +54,14 @@
       "createStartMenuShortcut": true,
       "shortcutName": "Okul Zil ve Pano",
       "runAfterFinish": true
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "omerfarukcetin",
+        "repo": "okulzil",
+        "releaseType": "release"
+      }
+    ]
   }
 }

@@ -374,3 +374,18 @@ svg.chev { color: var(--faint); }
   .set-row:not(.stack) { flex-wrap: wrap; }
   .sr-select { max-width: 100%; }
 }
+
+/* Tarih aralığı etiketi (duyuru ve medya) */
+.date-chip { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; border: 1px solid var(--border); background: var(--surface); color: var(--muted); border-radius: 999px; padding: 5px 11px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.date-chip:hover { border-color: var(--primary); color: var(--text); }
+.date-chip.live { color: var(--primary); border-color: color-mix(in srgb, var(--primary) 45%, transparent); background: color-mix(in srgb, var(--primary) 8%, var(--surface)); }
+.date-chip.wait { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+.date-chip.done { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+.list-row.dim input { opacity: .55; }
+@media (max-width: 600px) {
+  .ann-row { flex-wrap: wrap; }
+  .ann-row > input { flex: 1 1 calc(100% - 40px); }
+  .ann-row .date-chip { margin-left: 30px; }
+  .ann-row .icon-btn { margin-left: auto; }
+}
+.sr-ic.ok { color: var(--ok); background: var(--ok-soft); }

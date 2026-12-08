@@ -7,13 +7,77 @@
     saveTimer = setTimeout(async () => {
       const b = App.config.board;
       await save(api('PUT', '/board', {
-        announcements: b.announcements.map((x) => x.trim()).filter(Boolean),
+        announcements: b.announcements.map((x) => ({ text: (x.text || '').trim(), from: x.from || undefined, to: x.to || undefined })).filter((x) => x.text),
         duty: b.duty.filter((x) => x.place.trim() || x.name.trim()).map((x) => ({ place: x.place.trim() || '—', name: x.name.trim() })),
         menu: b.menu.map((x) => x.trim()).filter(Boolean),
         ticker: (b.ticker || '').trim(),
         countdowns: b.countdowns.filter((x) => x.date).map((x) => ({ title: x.title.trim() || 'Etkinlik', date: x.date }))
       }), 'TV\'de yayında');
     }, 700);
+  }
+
+  // ---------- Tarih aralığı (duyuru ve medya için) ----------
+  const dkey = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const todayKey = () => dkey(new Date());
+  const shortDay = (k) => { const [, m, d] = k.split('-').map(Number); return d + ' ' + MONTHS[m - 1].slice(0, 3); };
+  // 'live' | 'wait' | 'done' | 'always'
+  function rangeState(x) {
+    const t = todayKey();
+    if (!x.from && !x.to) return 'always';
+    if (x.from && t < x.from) return 'wait';
+    if (x.to && t > x.to) return 'done';
+    return 'live';
+  }
+  function rangeText(x) {
+    if (!x.from && !x.to) return 'Her gün';
+    if (x.from && x.to) return x.from === x.to ? shortDay(x.from) : shortDay(x.from) + ' – ' + shortDay(x.to);
+    return x.from ? shortDay(x.from) + '\'dan itibaren' : shortDay(x.to) + '\'a kadar';
+  }
+  function dateChip(item, onChange) {
+    const st = rangeState(item);
+    const label = st === 'done' ? 'Süresi doldu' : st === 'wait' ? 'Bekliyor · ' + rangeText(item) : rangeText(item);
+    return h('button', { class: 'date-chip ' + st, type: 'button', title: 'Ne zaman gösterilsin?', onclick: () => editRange(item, onChange) }, icon('calendar', 'sm'), label);
+  }
+  function editRange(item, onChange) {
+    const from = h('input', { type: 'date', value: item.from || '' });
+    const to = h('input', { type: 'date', value: item.to || '' });
+    const add = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return dkey(d); };
+    const quick = (label, f, t) => h('button', { class: 'btn sm', type: 'button', onclick: () => { from.value = f; to.value = t; } }, label);
+    let sh;
+    const done = (clear) => {
+      item.from = clear ? undefined : from.value || undefined;
+      item.to = clear ? undefined : to.value || undefined;
+      if (item.from && item.to && item.to < item.from) { const x = item.from; item.from = item.to; item.to = x; }
+      sh.close(); onChange();
+    };
+    sh = sheet({ title: 'Ne zaman gösterilsin?', size: 'sm',
+      body: h('div', { class: 'grid', style: { gap: '14px' } },
+        h('p', { class: 'small muted', style: { margin: 0 }, text: 'Bu tarihlerin dışında TV\'de görünmez; tarihi gelince kendiliğinden başlar, bitince kendiliğinden kalkar.' }),
+        h('div', { class: 'row', style: { flexWrap: 'wrap' } }, quick('Bugün', add(0), add(0)), quick('Yarın', add(1), add(1)), quick('1 hafta', add(0), add(6)), quick('1 ay', add(0), add(29))),
+        field('Başlangıç', from), field('Bitiş (bu gün dahil)', to)),
+      foot: [h('button', { class: 'btn', type: 'button', onclick: () => done(true) }, 'Her gün göster'), h('button', { class: 'btn primary', type: 'button', onclick: () => done(false) }, 'Kaydet')] });
+  }
+
+  // Duyurular: metin + tarih aralığı
+  function annEditor(list) {
+    const box = h('div', { class: 'list-rows' });
+    const draw = () => {
+      box.innerHTML = '';
+      if (!list.length) box.append(h('div', { class: 'muted small', text: 'Henüz duyuru yok.' }));
+      list.forEach((item, i) => {
+        const inp = h('input', { value: item.text || '', placeholder: 'Duyuru metni', 'aria-label': 'Duyuru metni' });
+        inp.addEventListener('input', () => { item.text = inp.value; saveBoard(); });
+        box.append(h('div', { class: 'list-row ann-row' + (['done', 'wait'].includes(rangeState(item)) ? ' dim' : '') }, h('span', { class: 'num', text: i + 1 }), inp,
+          dateChip(item, () => { saveBoard(); draw(); }),
+          h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Sil', onclick: () => { list.splice(i, 1); draw(); saveBoard(); } }, icon('trash', 'sm'))));
+      });
+      const expired = list.filter((x) => rangeState(x) === 'done').length;
+      box.append(h('div', { class: 'row' },
+        h('button', { class: 'btn sm', type: 'button', onclick: () => { list.push({ text: '' }); draw(); const ins = box.querySelectorAll('input'); ins[ins.length - 1].focus(); } }, icon('plus', 'sm'), 'Duyuru ekle'),
+        expired ? h('button', { class: 'btn sm', type: 'button', onclick: () => { for (let i = list.length - 1; i >= 0; i--) if (rangeState(list[i]) === 'done') list.splice(i, 1); draw(); saveBoard(); } }, icon('trash', 'sm'), 'Süresi dolan ' + expired + ' duyuruyu sil') : null));
+    };
+    draw();
+    return box;
   }
 
   // Satır satır liste düzenleyici
@@ -39,14 +103,14 @@
 
   function render(root) {
     const b = App.config.board;
-    b.announcements = b.announcements || [];
+    b.announcements = (b.announcements || []).map((a) => (typeof a === 'string' ? { text: a } : a));
     b.duty = b.duty || [];
     b.menu = b.menu || [];
     b.countdowns = b.countdowns || [];
     const ticker = h('input', { value: b.ticker || '', placeholder: 'Örn. Yarın veli toplantısı 14:00\'te' });
     ticker.oninput = () => { b.ticker = ticker.value; saveBoard(); };
     root.append(pageWrap(pageHead('Duyurular', 'TV\'de görünen içerik. Yazdıklarınız birkaç saniye içinde TV\'ye yansır.'),
-      group('Duyurular', [padBox(rowsEditor({ list: b.announcements, make: () => '', empty: 'Henüz duyuru yok.', addLabel: 'Duyuru ekle', cols: [[null, 'Duyuru metni']] }))], 'TV\'de sırayla 10 saniyede bir değişir.'),
+      group('Duyurular', [padBox(annEditor(b.announcements))], 'Tarih vermezseniz her gün görünür. Tarihli duyuru, günü gelince kendiliğinden başlar, bitince kalkar.'),
       group('Kayan yazı', [h('div', { class: 'set-row stack' }, ticker)]),
       group('Nöbetçi öğretmenler', [padBox(rowsEditor({ list: b.duty, make: () => ({ place: '', name: '' }), empty: 'Henüz nöbetçi yok.', addLabel: 'Nöbetçi ekle', cols: [['place', 'Yer (örn. Zemin kat)', '160px'], ['name', 'Öğretmen']] }))]),
       group('Günün menüsü', [padBox(rowsEditor({ list: b.menu, make: () => '', empty: 'Menü girilmedi.', addLabel: 'Yemek ekle', cols: [[null, 'Yemek']] }))]),
@@ -113,7 +177,7 @@
     dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('drag'); doUpload([...e.dataTransfer.files]); });
 
     const list = c.media || [];
-    const saveMedia = () => save(api('PUT', '/media', { items: list.map((m) => ({ id: m.id, duration: m.duration, enabled: m.enabled !== false })) }));
+    const saveMedia = () => save(api('PUT', '/media', { items: list.map((m) => ({ id: m.id, duration: m.duration, enabled: m.enabled !== false, from: m.from || null, to: m.to || null })) }));
     const items = h('div', {}, list.map((m, i) => {
       const thumb = m.type === 'image' ? h('img', { class: 'thumb', src: mediaUrl(m.file), alt: '' }) : h('video', { class: 'thumb', src: mediaUrl(m.file) + '#t=1', muted: true, preload: 'metadata' });
       if (thumb.tagName === 'VIDEO') thumb.muted = true;
@@ -125,14 +189,14 @@
       } else ctrl.append(h('span', { class: 'chip', text: 'Video · sessiz' }));
       const on = h('input', { type: 'checkbox', checked: m.enabled !== false });
       on.onchange = () => { m.enabled = on.checked; saveMedia().then(() => App.render()); };
-      ctrl.append(h('label', { class: 'row small', style: { gap: '6px' } }, on, 'Yayında'),
+      ctrl.append(dateChip(m, () => saveMedia().then(() => App.render())), h('label', { class: 'row small', style: { gap: '6px' } }, on, 'Yayında'),
         h('button', { class: 'icon-btn sm', type: 'button', 'aria-label': 'Yukarı', disabled: i === 0, onclick: () => { list.splice(i - 1, 0, list.splice(i, 1)[0]); saveMedia(); App.render(); } }, icon('up', 'sm')),
         h('button', { class: 'icon-btn sm', type: 'button', 'aria-label': 'Aşağı', disabled: i === list.length - 1, onclick: () => { list.splice(i + 1, 0, list.splice(i, 1)[0]); saveMedia(); App.render(); } }, icon('down', 'sm')),
         h('button', { class: 'icon-btn sm', type: 'button', 'aria-label': 'Sil', onclick: async () => {
           if (!(await confirmBox({ title: m.name + ' silinsin mi?', text: 'Dosya kalıcı olarak silinir.', ok: 'Sil', danger: true }))) return;
           await save(api('DELETE', '/media/' + m.id), 'Silindi'); App.reloadConfig();
         } }, icon('trash', 'sm')));
-      return h('div', { class: 'media-item' + (m.enabled === false ? ' off' : '') }, thumb, h('div', {}, h('div', { class: 'media-title', text: m.name }), h('div', { class: 'small muted', text: (m.type === 'image' ? 'Resim / afiş' : 'Video') + ' · ' + (i + 1) + '. sırada' }), ctrl));
+      return h('div', { class: 'media-item' + (m.enabled === false || ['done', 'wait'].includes(rangeState(m)) ? ' off' : '') }, thumb, h('div', {}, h('div', { class: 'media-title', text: m.name }), h('div', { class: 'small muted', text: (m.type === 'image' ? 'Resim / afiş' : 'Video') + ' · ' + (i + 1) + '. sırada' }), ctrl));
     }));
 
     const d = c.display;
@@ -141,7 +205,13 @@
       hint = h('div', { class: 'notice', style: { marginTop: '12px', marginBottom: 0 } }, icon('info'), h('div', {}, h('b', { text: 'Medya TV\'de görünmüyor' }), 'TV şu an Klasik düzende. ', h('br'),
         h('button', { class: 'btn sm', style: { marginTop: '8px' }, type: 'button', onclick: async () => { await save(api('PUT', '/display', { layout: 'media' }), 'Düzen: Medya + bilgi'); App.reloadConfig(); } }, 'Medya + bilgi düzenine geç')));
     }
-    return group('Medya', [padBox(dz, hint, list.length ? h('div', { style: { marginTop: '8px' } }, items) : null)], 'Etkinlik videoları, resimler ve afişler TV\'de sırayla gösterilir.');
+    const expired = list.filter((m) => rangeState(m) === 'done');
+    const cleanup = expired.length ? h('button', { class: 'btn sm', style: { marginTop: '10px' }, type: 'button', onclick: async () => {
+      if (!(await confirmBox({ title: 'Süresi dolan ' + expired.length + ' medya silinsin mi?', text: expired.map((m) => m.name).join(', ') + ' · dosyalar kalıcı olarak silinir.', ok: 'Sil', danger: true }))) return;
+      for (const m of expired) await api('DELETE', '/media/' + m.id);
+      toast('Silindi'); App.reloadConfig();
+    } }, icon('trash', 'sm'), 'Süresi dolan ' + expired.length + ' medyayı sil') : null;
+    return group('Medya', [padBox(dz, hint, list.length ? h('div', { style: { marginTop: '8px' } }, items) : null, cleanup)], 'Etkinlik videoları, resimler ve afişler TV\'de sırayla gösterilir.');
   }
 
   App.pages.board = { render };

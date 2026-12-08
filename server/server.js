@@ -16,6 +16,16 @@ const ALARMS = {
   kilit: 'Sınıfta kal'
 };
 
+// Yerel tarih (YYYY-AA-GG) ve tarih aralığı kontrolü: from/to boşsa sınır yok
+function localDay(d = new Date()) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+function inRange(x, day) {
+  return (!x.from || day >= x.from) && (!x.to || day <= x.to);
+}
+const cleanDate = (v) => (DATE_RE.test(v || '') ? v : undefined);
+
 function lanAddresses() {
   const out = [];
   for (const list of Object.values(os.networkInterfaces())) {
@@ -39,7 +49,7 @@ function buildId() {
   return h.digest('hex').slice(0, 10);
 }
 
-function startServer({ dataDir, port, bundledSoundsDir }) {
+function startServer({ dataDir, port, bundledSoundsDir, updater, appVersion }) {
   const BUILD = buildId();
   const SOZLER = require('./sozler.json');
   // Her gün aynı söz; liste karışık sırayla dolaşılır
@@ -103,6 +113,7 @@ function startServer({ dataDir, port, bundledSoundsDir }) {
 
   const state = { dimOverride: null, mode: 'normal', alarm: null, ceremony: null, skipNext: null, music: false };
   let ceremonyTimer = null;
+  let lastBell = null;
 
   // --- SSE: pano ve paneller canlı olarak buradan dinler ---
   const clients = new Set();
@@ -136,14 +147,14 @@ function startServer({ dataDir, port, bundledSoundsDir }) {
       music: state.music,
       day: scheduler.today(),
       schoolName: c.schoolName,
-      board: c.board,
+      board: { ...c.board, announcements: c.board.announcements.filter((a) => inRange(a, localDay())).map((a) => a.text) },
       emergency: c.emergency,
       display: c.display,
       weather: weather && (c.weather || {}).enabled ? weather : null,
       quote: quoteOfDay(),
       dimOverride: state.dimOverride && state.dimOverride.until > Date.now() ? state.dimOverride : null,
       ceremonies: c.ceremonies.map((x) => ({ id: x.id, name: x.name, mode: x.mode, steps: x.steps, screen: x.screen })),
-      media: c.media.filter((m) => m.enabled !== false),
+      media: c.media.filter((m) => m.enabled !== false && inRange(m, localDay())),
       sounds: c.sounds,
       breakMusic: c.breakMusic,
       serverTime: Date.now()
@@ -252,6 +263,7 @@ function startServer({ dataDir, port, bundledSoundsDir }) {
 
   function ringBell(bell, label, silent) {
     stopMusic();
+    lastBell = { time: hhmm(), label, silent: !!silent, heard: !silent && audioStatus().ready };
     cmd({ action: 'bell', bell, label, silent: !!silent });
   }
 
@@ -542,7 +554,9 @@ function startServer({ dataDir, port, bundledSoundsDir }) {
     const b = req.body;
     store.update((c) => {
       c.board = {
-        announcements: (b.announcements || []).map(String).filter(Boolean).slice(0, 20),
+        announcements: (b.announcements || []).map((a) => (typeof a === 'string' ? { text: a } : a || {}))
+          .map((a) => ({ text: String(a.text || '').trim().slice(0, 300), from: cleanDate(a.from), to: cleanDate(a.to) }))
+          .filter((a) => a.text).slice(0, 30),
         duty: (b.duty || []).filter((d) => d && d.place).slice(0, 12),
         menu: (b.menu || []).map(String).filter(Boolean).slice(0, 8),
         ticker: String(b.ticker || '').slice(0, 300),
@@ -837,50 +851,69 @@ function startServer({ dataDir, port, bundledSoundsDir }) {
   });
 
   // --- Yedekleme ---
-  // Ayarlar, sesler ve medya tek ZIP dosyasında
-  api.get('/backup', (req, res) => {
+  // Elle yedek: ayarlar, sesler ve medya tek ZIP dosyasında
+  function makeBackup({ withMedia }) {
     const AdmZip = require('adm-zip');
     const zip = new AdmZip();
     zip.addLocalFile(store.file, '', 'config.json');
     if (fs.existsSync(soundsDir)) zip.addLocalFolder(soundsDir, 'sounds');
-    if (fs.existsSync(mediaDir)) zip.addLocalFolder(mediaDir, 'media');
-    zip.addFile('okulzil-yedek.txt', Buffer.from('Okul Zil ve Pano yedeği\nOluşturma: ' + new Date().toISOString() + '\nSürüm: ' + BUILD + '\n'));
-    const day = new Date().toISOString().slice(0, 10);
-    res.set({ 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="okulzil-yedek-' + day + '.zip"' });
+    if (fs.existsSync(mediaDir)) {
+      if (withMedia) zip.addLocalFolder(mediaDir, 'media');
+      else {
+        // Otomatik yedek: büyük video/afiş listesi hariç; logo, marş görseli gibi küçük resimler dahil
+        const listed = new Set(cfg().media.map((m) => m.file));
+        for (const f of fs.readdirSync(mediaDir)) {
+          const full = path.join(mediaDir, f);
+          if (!listed.has(f) && fs.statSync(full).isFile()) zip.addLocalFile(full, 'media');
+        }
+      }
+    }
+    zip.addFile('okulzil-yedek.txt', Buffer.from('Okul Zil ve Pano yedeği\nOluşturma: ' + new Date().toISOString() + '\nSürüm: ' + (appVersion || BUILD) + '\n' + (withMedia ? '' : 'Otomatik yedek (medya listesindeki video ve afişler hariç)\n')));
+    return zip;
+  }
+  api.get('/backup', (req, res) => {
+    const zip = makeBackup({ withMedia: true });
+    res.set({ 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="okulzil-yedek-' + localDay() + '.zip"' });
     res.send(zip.toBuffer());
     log('Yedek indirildi');
   });
 
-  api.post('/backup/restore', (req, res) => {
+  function restoreZip(file) {
     const AdmZip = require('adm-zip');
+    const zip = new AdmZip(file);
+    const cfgEntry = zip.getEntry('config.json');
+    if (!cfgEntry) throw new Error('Bu dosya bir Okul Zil yedeği değil (config.json yok)');
+    const restored = JSON.parse(cfgEntry.getData().toString('utf8'));
+    if (!restored.programs || !restored.ceremonies) throw new Error('Yedekteki ayar dosyası bozuk');
+    const currentPin = cfg().pin;
+    // Mevcut ayarları ayrıca sakla
+    fs.copyFileSync(store.file, store.file + '.geri-yukleme-oncesi-' + Date.now());
+    for (const e of zip.getEntries()) {
+      if (e.isDirectory) continue;
+      const name = e.entryName.replace(/\\/g, '/');
+      if (!/^(sounds|media)\//.test(name) || name.split('/').includes('..')) continue;
+      const dest = path.join(dataDir, ...name.split('/'));
+      if (!dest.startsWith(dataDir + path.sep)) continue;
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.writeFileSync(dest, e.getData());
+    }
+    restored.pin = currentPin; // PIN değişmesin, kimse dışarıda kalmasın
+    // Otomatik yedekte olmayan medya dosyaları listeden düşmesin diye: dosyası duranlar kalır
+    if (Array.isArray(restored.media)) restored.media = restored.media.filter((m) => fs.existsSync(path.join(mediaDir, m.file)));
+    fs.writeFileSync(store.file, JSON.stringify(restored, null, 2), 'utf8');
+    store.reload();
+    pushState();
+  }
+
+  api.post('/backup/restore', (req, res) => {
     const tmp = path.join(dataDir, 'geri-yukle-' + Date.now() + '.zip');
     const out = fs.createWriteStream(tmp);
     req.pipe(out);
     out.on('error', () => res.status(500).json({ ok: false, error: 'Dosya kaydedilemedi' }));
     out.on('finish', () => {
       try {
-        const zip = new AdmZip(tmp);
-        const cfgEntry = zip.getEntry('config.json');
-        if (!cfgEntry) throw new Error('Bu dosya bir Okul Zil yedeği değil (config.json yok)');
-        const restored = JSON.parse(cfgEntry.getData().toString('utf8'));
-        if (!restored.programs || !restored.ceremonies) throw new Error('Yedekteki ayar dosyası bozuk');
-        const currentPin = cfg().pin;
-        // Mevcut ayarları ayrıca sakla
-        fs.copyFileSync(store.file, store.file + '.geri-yukleme-oncesi-' + Date.now());
-        for (const e of zip.getEntries()) {
-          if (e.isDirectory) continue;
-          const name = e.entryName.replace(/\\/g, '/');
-          if (!/^(sounds|media)\//.test(name) || name.split('/').includes('..')) continue;
-          const dest = path.join(dataDir, ...name.split('/'));
-          if (!dest.startsWith(dataDir + path.sep)) continue;
-          fs.mkdirSync(path.dirname(dest), { recursive: true });
-          fs.writeFileSync(dest, e.getData());
-        }
-        restored.pin = currentPin; // PIN değişmesin, kimse dışarıda kalmasın
-        fs.writeFileSync(store.file, JSON.stringify(restored, null, 2), 'utf8');
-        store.reload();
+        restoreZip(tmp);
         log('Yedek geri yüklendi');
-        pushState();
         res.json({ ok: true });
       } catch (err) {
         res.status(400).json({ ok: false, error: err.message || 'Yedek okunamadı' });
@@ -888,6 +921,53 @@ function startServer({ dataDir, port, bundledSoundsDir }) {
         fs.unlink(tmp, () => {});
       }
     });
+  });
+
+  // Otomatik yedek: her gün bir kez (bilgisayar o gün ilk açıldığında ya da gün içinde), son 30 gün saklanır
+  const autoDir = path.join(dataDir, 'yedekler');
+  const AUTO_KEEP = 30;
+  function autoBackups() {
+    if (!fs.existsSync(autoDir)) return [];
+    return fs.readdirSync(autoDir).filter((f) => /^okulzil-yedek-\d{4}-\d{2}-\d{2}\.zip$/.test(f)).sort().reverse()
+      .map((f) => ({ file: f, date: f.slice(14, 24), size: fs.statSync(path.join(autoDir, f)).size }));
+  }
+  function autoBackup(force) {
+    try {
+      const day = localDay();
+      const file = path.join(autoDir, 'okulzil-yedek-' + day + '.zip');
+      if (!force && fs.existsSync(file)) return;
+      fs.mkdirSync(autoDir, { recursive: true });
+      makeBackup({ withMedia: false }).writeZip(file);
+      for (const old of autoBackups().slice(AUTO_KEEP)) fs.unlinkSync(path.join(autoDir, old.file));
+      log('Otomatik yedek alındı: ' + day);
+    } catch (e) {
+      log('Otomatik yedek alınamadı: ' + e.message);
+    }
+  }
+  setTimeout(() => autoBackup(false), 60 * 1000);
+  setInterval(() => autoBackup(false), 30 * 60 * 1000);
+  const autoFile = (name) => {
+    if (!/^okulzil-yedek-\d{4}-\d{2}-\d{2}\.zip$/.test(name || '')) return null;
+    const f = path.join(autoDir, name);
+    return fs.existsSync(f) ? f : null;
+  };
+  api.get('/backups', (req, res) => res.json(autoBackups()));
+  api.post('/backups/now', (req, res) => { autoBackup(true); res.json({ ok: true, list: autoBackups() }); });
+  api.get('/backups/:name', (req, res) => {
+    const f = autoFile(req.params.name);
+    if (!f) return res.status(404).json({ ok: false, error: 'Yedek bulunamadı' });
+    res.download(f);
+  });
+  api.post('/backups/:name/restore', (req, res) => {
+    const f = autoFile(req.params.name);
+    if (!f) return res.status(404).json({ ok: false, error: 'Yedek bulunamadı' });
+    try {
+      restoreZip(f);
+      log('Otomatik yedek geri yüklendi: ' + req.params.name);
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(400).json({ ok: false, error: err.message || 'Yedek okunamadı' });
+    }
   });
 
   // --- İlk kurulum ---
@@ -976,6 +1056,8 @@ function startServer({ dataDir, port, bundledSoundsDir }) {
         if (typeof it.name === 'string' && it.name.trim()) m.name = it.name.trim().slice(0, 80);
         if (it.duration != null) m.duration = Math.max(3, Math.min(600, Number(it.duration) || 10));
         if (typeof it.enabled === 'boolean') m.enabled = it.enabled;
+        if ('from' in it) m.from = cleanDate(it.from);
+        if ('to' in it) m.to = cleanDate(it.to);
         next.push(m);
         byId.delete(m.id);
       }
@@ -1030,7 +1112,90 @@ function startServer({ dataDir, port, bundledSoundsDir }) {
       panoAlerted = false;
     }
   }, 60000);
-  setTimeout(() => notify('system', '🔔 Okul Zil sistemi açıldı (' + hhmm() + ')'), 5000);
+  // --- Açılış: beklenmedik kapanma ve sürüm değişikliği ---
+  // Program çalışırken her dakika bu dosyaya saat yazılır; düzgün kapanınca silinir.
+  // Açılışta dosya duruyorsa program elektrik kesintisi/çökme gibi bir nedenle kapanmıştır.
+  const aliveFile = path.join(dataDir, '.calisiyor');
+  const versionFile = path.join(dataDir, '.surum');
+  const version = appVersion || BUILD;
+  const startup = { crashed: false, lastAlive: null, missed: [], updatedFrom: null };
+  try {
+    if (fs.existsSync(aliveFile)) {
+      startup.crashed = true;
+      startup.lastAlive = Number(fs.readFileSync(aliveFile, 'utf8')) || fs.statSync(aliveFile).mtimeMs;
+      const from = new Date(startup.lastAlive);
+      const now = new Date();
+      if (localDay(from) === localDay(now)) {
+        const a = from.toTimeString().slice(0, 5);
+        const b = now.toTimeString().slice(0, 5);
+        startup.missed = scheduler.today().events.filter((e) => e.kind === 'bell' && e.time > a && e.time <= b).map((e) => e.time);
+      }
+    }
+    const prevVersion = fs.existsSync(versionFile) ? fs.readFileSync(versionFile, 'utf8').trim() : '';
+    if (prevVersion && prevVersion !== version) startup.updatedFrom = prevVersion;
+    fs.writeFileSync(versionFile, version);
+  } catch (e) { /* sağlık bilgisi okunamazsa açılış engellenmesin */ }
+  const beat = () => { try { fs.writeFileSync(aliveFile, String(Date.now())); } catch (e) { /* yoksay */ } };
+  beat();
+  const beatTimer = setInterval(beat, 60 * 1000);
+  {
+    const t = (ms) => new Date(ms).toTimeString().slice(0, 5);
+    let msg = '🔔 Okul Zil sistemi açıldı (' + hhmm() + ')';
+    if (startup.crashed) {
+      msg = '⚠️ Okul Zil beklenmedik şekilde kapanmıştı (son çalışma ' + t(startup.lastAlive) + '), şimdi yeniden açıldı (' + hhmm() + ').';
+      if (startup.missed.length) msg += '\nBu arada çalmayan ziller: ' + startup.missed.join(', ');
+      log('UYARI: program beklenmedik şekilde kapanmıştı (son çalışma ' + t(startup.lastAlive) + ')' + (startup.missed.length ? ' · çalmayan ziller: ' + startup.missed.join(', ') : ''));
+    }
+    if (startup.updatedFrom) { msg += '\n⬆️ Yeni sürüm kuruldu: ' + version; log('Yeni sürüm: ' + startup.updatedFrom + ' → ' + version); }
+    setTimeout(() => notify('system', msg), 5000);
+  }
+
+  // --- Sabah kontrolü: ilk zilden 30 dk önce telefona özet ---
+  let morningSent = '';
+  setInterval(() => {
+    const day = scheduler.today();
+    if (!day.schoolDay || !day.lessons.length || morningSent === day.date) return;
+    const bells = day.events.filter((e) => e.kind === 'bell');
+    if (!bells.length) return;
+    const now = new Date();
+    const hm = now.getHours() * 60 + now.getMinutes();
+    const toM = (x) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3));
+    const first = toM(bells[0].time);
+    if (hm < first - 30 || hm > first) return;
+    morningSent = day.date;
+    const a = audioStatus();
+    const screen = !a.panos ? '⚠️ TV panosu açık değil' : !a.ready ? '⚠️ Pano açık ama sesi kapalı (ekrana bir kez tıklanmalı)' : '✅ TV panosu açık, ses hazır';
+    notify('daily', '☀️ Günaydın. Bugün: ' + day.programName + (day.silent ? ' (sessiz)' : '') + '\nİlk zil ' + bells[0].time + ', son zil ' + bells[bells.length - 1].time + ' · ' + bells.length + ' zil\n' + screen);
+  }, 60 * 1000);
+
+  // --- Durum (panelde Sistem sayfası) ---
+  api.get('/health', (req, res) => {
+    const day = scheduler.today();
+    const now = new Date().toTimeString().slice(0, 5);
+    const next = day.schoolDay ? day.events.find((e) => e.kind === 'bell' && e.time > now) : null;
+    const backups = autoBackups();
+    res.json({
+      version,
+      audio: audioStatus(),
+      lastBell,
+      nextBell: next ? { time: next.time, label: next.label } : null,
+      schoolDay: day.schoolDay,
+      startup: { crashed: startup.crashed, lastAlive: startup.lastAlive, missed: startup.missed },
+      lastBackup: backups[0] || null,
+      telegram: !!(cfg().telegram && cfg().telegram.enabled && cfg().telegram.token && (cfg().telegram.chats || []).length),
+      update: updater ? updater.status() : { supported: false }
+    });
+  });
+  api.post('/update/check', async (req, res) => {
+    if (!updater) return res.json({ ok: false, error: 'Otomatik güncelleme sadece kurulum dosyasıyla (exe) kurulan programda çalışır' });
+    res.json({ ok: true, status: await updater.check() });
+  });
+  api.post('/update/install', (req, res) => {
+    if (!updater) return res.json({ ok: false, error: 'Otomatik güncelleme yok' });
+    if (state.mode !== 'normal') return res.json({ ok: false, error: 'Tören ya da alarm sürüyor; bitince tekrar deneyin' });
+    const r = updater.install();
+    res.json(r);
+  });
 
   const server = app.listen(port, '0.0.0.0', () => {
     log('Sürüm ' + BUILD + ' · Sunucu çalışıyor: http://localhost:' + port + ' · Ağ: ' + lanAddresses().map((a) => 'http://' + a + ':' + port).join(', '));
@@ -1042,8 +1207,24 @@ function startServer({ dataDir, port, bundledSoundsDir }) {
     log,
     stopAll,
     lanAddresses,
+    // Güncelleme gece kurulsun: ders yokken ve tören/alarm yokken true
+    isQuiet: () => {
+      if (state.mode !== 'normal') return false;
+      const day = scheduler.today();
+      if (!day.schoolDay) return true;
+      const now = new Date().toTimeString().slice(0, 5);
+      const bells = day.events.filter((e) => e.kind === 'bell' || e.kind === 'ceremony');
+      if (!bells.length) return true;
+      // ilk zilden 60 dk önce ile son zilden 30 dk sonra arası "okul saati"
+      const toM = (x) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3));
+      const m = toM(now);
+      return m < toM(bells[0].time) - 60 || m > toM(bells[bells.length - 1].time) + 30;
+    },
+    notify,
     close: () => {
       scheduler.stop();
+      clearInterval(beatTimer);
+      try { fs.unlinkSync(aliveFile); } catch (e) { /* yoksay */ }
       server.close();
     }
   };

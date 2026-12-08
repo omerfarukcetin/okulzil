@@ -17,9 +17,11 @@ Zil sistemi, koridor TV panosu, İstiklal Marşı / saygı duruşu törenleri ve
 3. Kurulum bitince program açılır, pano TV'lere tam ekran gelir ve Windows her açıldığında kendiliğinden başlar.
 4. Telefondan paneli açın (adres: Ayarlar › Sistem). İlk girişte kurulum sihirbazı açılır.
 
-Ayarlar `%APPDATA%\Okul Zil ve Pano\` klasöründe saklanır. Güncelleme için yeni kurulum dosyasını aynı şekilde çalıştırmanız yeterli; ayarlar korunur.
+Ayarlar `%APPDATA%\Okul Zil ve Pano\` klasöründe saklanır. Proje klasöründen (`npm start`) çalışırken de aynı klasör kullanılır; exe'ye geçince ayarlar aynen gelir.
 
-**Yeni kurulum dosyası üretmek (geliştirici):** sürüm numarasını `package.json`'da artırıp `git tag v0.2.1 && git push --tags` yapın. GitHub Actions `.exe` dosyasını derleyip Releases'a ekler. Actions sekmesinden "Run workflow" ile de derlenebilir.
+**Otomatik güncelleme:** Kurulu program 3 saatte bir GitHub'da yeni sürüm olup olmadığına bakar, varsa arka planda indirir ve **ders yokken** (ilk zilden 1 saat önceye kadar, son zilden 30 dakika sonra, hafta sonu ve tatillerde) kendiliğinden kurup yeniden açılır. Tören ya da alarm sürerken kurmaz. Durumu ve "Şimdi kur" düğmesi: Ayarlar › Sistem ve yedekleme › Güncelleme.
+
+**Yeni sürüm yayınlamak (geliştirici):** `main` dalına her gönderimde GitHub Actions kurulum dosyasını derler ve `v0.3.<no>` sürümü olarak Releases'a koyar (sadece README ve .bat değişikliklerinde derlemez). Actions sekmesinden "Run workflow" ile de çalıştırılabilir.
 
 ## Kurulum (geliştirme)
 
@@ -119,6 +121,7 @@ Panelde **Ayarlar › TV ekranı** (logo için **Ayarlar › Okul bilgileri**, m
 - **Tema:** Gece, Gündüz, Okyanus, Orman, Bayrak, Kum, Yüksek kontrast. Vurgu rengi hazır renklerden ya da özel renk ile değiştirilebilir.
 - **Düzen:** Klasik (saat, zil, duyurular), Medya + bilgi (büyük video/afiş alanı + saat, zil, duyurular), Tam ekran medya (medya ekranın tamamında, altta ince bir şerit: saat, kayan yazı, zile kalan süre; duyurular, nöbetçiler, menü ve günün sözü kayan yazıda akar, şerit medyanın üstüne binmez; şerit İnce / Orta / Kalın seçilebilir ve temanın renklerini alır).
 - **Teneffüs görünümü:** teneffüs (yeşil), öğle arası (turuncu) ve ders başlamadan önceki uyarı (sarı, yanıp söner) için ekran rengi değişir; teneffüste en büyük yazı "derse kalan süre" olur. Yazılar ("TENEFFÜS", "SINIFLARINIZA GEÇİN"...), renkler ve uyarının kaç dakika önce çıkacağı panelden değiştirilir.
+- **Tarih aralığı:** Duyuru ve medyaya başlangıç–bitiş tarihi verilebilir (Bugün, Yarın, 1 hafta, 1 ay kısayolları). Günü gelince kendiliğinden yayına girer, bitince kalkar; panelde "Bekliyor" ya da "Süresi doldu" diye görünür ve süresi dolanlar tek düğmeyle silinir. Tarih verilmezse her gün gösterilir.
 - **Medya:** JPG, PNG, WEBP, GIF, MP4, WEBM yüklenir (dosya başına en fazla 2 GB). Sıra, resim süresi ve yayında olup olmadığı ayarlanır. Geçiş efekti: yumuşak geçiş, kayarak ya da yavaş yakınlaşma. Dik afişlerde kenarlar afişin bulanık haliyle doldurulur (kapatılabilir).
 - "Medyayı sadece teneffüs ve ders dışında göster" seçilirse ders sırasında Klasik düzene geçer.
 
@@ -147,11 +150,14 @@ Ayarlar › TV ekranı › **Ekran karartma**: ilk dersten belirli süre önceye
 ## Telefona bildirim (Telegram)
 
 Ayarlar › **Bildirim**: Telegram'da @BotFather ile bot oluşturup anahtarını yapıştırın, bildirim alacak kişiler bota bir mesaj yazsın (ya da botu idareci grubuna ekleyin), "Sohbetleri bul" ile ekleyin, "Test mesajı gönder" ile deneyin.
-Bildirim gönderilen durumlar (her biri açılıp kapatılabilir): alarm başlayınca/durunca, zil sesi çıkmayınca (pano kapalı ya da sesi kapalıyken zil çalarsa ya da ders saatinde 3 dakikadan uzun süre ses çıkışı yoksa), tören başlayınca, sistem açılınca. Okul bilgisayarında internet gerekir.
+Bildirim gönderilen durumlar (her biri açılıp kapatılabilir): alarm başlayınca/durunca, zil sesi çıkmayınca (pano kapalı ya da sesi kapalıyken zil çalarsa ya da ders saatinde 3 dakikadan uzun süre ses çıkışı yoksa), tören başlayınca, **sabah kontrolü** (ilk zilden yarım saat önce: bugünkü program, ilk ve son zil, TV panosu açık mı), sistem açılınca. Program elektrik kesintisi ya da çökme gibi bir nedenle kapandıysa yeniden açıldığında bunu ve **arada çalmayan zilleri** bildirir; yeni sürüm kurulduysa onu da yazar. Okul bilgisayarında internet gerekir.
+
+Ayarlar › Sistem ve yedekleme › **Durum**: TV panosu ve ses, son ve sıradaki zil, beklenmedik kapanma, son yedek ve bildirim durumu tek bakışta.
 
 ## Yedekleme
 
-Ayarlar › Sistem › **Yedeği indir**: ayarlar, sesler, logo ve medya tek ZIP dosyası. Yeni bilgisayarda **Yedekten geri yükle** ile her şey geri gelir (PIN değişmez, önceki ayarlar ayrıca saklanır).
+- **Otomatik yedek:** Program her gün bir kez (bilgisayar o gün açıldıktan bir dakika sonra) ayarların, seslerin ve logo gibi küçük resimlerin yedeğini alır, son 30 günü saklar. Ayarlar › Sistem ve yedekleme › **Otomatik yedekler** sayfasından istenen güne **Geri dön** denebilir. Video ve afişler yer kaplamasın diye otomatik yedeğe girmez, geri dönüşte de silinmez.
+- **Tam yedek:** **Tam yedeği indir** ayarlar, sesler, logo ve medyayı tek ZIP dosyasında verir. Yeni bilgisayarda **Yedek dosyasından geri yükle** ile her şey geri gelir (PIN değişmez, önceki ayarlar ayrıca saklanır).
 
 ## Öncelik sırası
 

@@ -1,15 +1,21 @@
-# Windows kurulum dosyasını (.exe) GitHub sunucularında derler.
-# - Her "v" ile başlayan sürüm etiketinde (ör. v0.2.0) derlenir ve Releases sayfasına konur.
+# Windows kurulum dosyasını (.exe) GitHub sunucularında derler ve yayınlar.
+# - main dalına her gönderimde yeni sürüm (0.3.<çalışma no>) derlenir ve Releases sayfasına konur.
+# - Okuldaki kurulu program bu sürümü kendiliğinden indirir ve ders yokken kurar.
 # - Actions sekmesinden "Run workflow" ile elle de çalıştırılabilir.
 name: Windows kurulum dosyası
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths-ignore: ['**.md', 'baslat*.bat', 'guncelle.bat']
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: windows-release
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -22,16 +28,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run dist
+      - name: Sürüm numarası
+        run: npm version 0.3.${{ github.run_number }} --no-git-tag-version --allow-same-version
+      - name: Derle ve yayınla
+        run: npx electron-builder --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/upload-artifact@v4
         with:
           name: OkulZil-Kurulum
           path: dist/*.exe
-      - name: Sürüme ekle
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: dist/*.exe
-          body: |
-            **Kurulum:** `OkulZil-Kurulum-*.exe` dosyasını indirip çalıştırın.
-            Windows "Bilinmeyen yayımcı" uyarısı verirse **Ek bilgi → Yine de çalıştır** deyin.

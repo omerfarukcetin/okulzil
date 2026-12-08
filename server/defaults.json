@@ -400,7 +400,8 @@
       "alarm": true,
       "ceremony": false,
       "audio": true,
-      "system": true
+      "system": true,
+      "daily": true
     }
   }
 }

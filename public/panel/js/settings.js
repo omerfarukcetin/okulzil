@@ -28,7 +28,7 @@
 
   // ---------- Arama dizini ----------
   const INDEX = [
-    ['Okul adı', 'okul ismi ad', 'school'], ['Okul logosu', 'logo amblem boyut küçük büyük', 'school'], ['Medya geçiş efekti', 'medya geçiş efekt animasyon kayma yakınlaşma bulanık', 'tv'], ['Alt şerit boyutu', 'tam ekran medya şerit bant alt kalın ince', 'tv'], ['Okul adı ve logo boyutu', 'boyut büyüklük küçük orta büyük yazı', 'school'], ['Toplanma alanı', 'acil deprem yangın toplanma', 'school'],
+    ['Okul adı', 'okul ismi ad', 'school'], ['Okul logosu', 'logo amblem boyut küçük büyük', 'school'], ['Medya geçiş efekti', 'medya geçiş efekt animasyon kayma yakınlaşma bulanık', 'tv'], ['Alt şerit boyutu', 'tam ekran medya şerit bant alt kalın ince', 'tv'], ['Otomatik yedekler', 'yedek geri yükle geri dön otomatik', 'backups'], ['Güncelleme', 'güncelleme sürüm yeni sürüm kur', 'system'], ['Sistem durumu', 'durum sağlık pano ses son zil çalmadı', 'system'], ['Okul adı ve logo boyutu', 'boyut büyüklük küçük orta büyük yazı', 'school'], ['Toplanma alanı', 'acil deprem yangın toplanma', 'school'],
     ['PIN değiştir', 'pin şifre parola güvenlik', 'security'],
     ['TV teması', 'tema renk koyu açık gece gündüz', 'tv'], ['Vurgu rengi', 'renk vurgu', 'tv'], ['Ekran düzeni', 'düzen medya klasik tam ekran', 'tv'],
     ['Ekranda görünenler', 'nöbetçi menü hava geri sayım günün sözü atasözü deyim medya', 'tv'],
@@ -385,7 +385,7 @@
   // ================= TELEGRAM =================
   function telegram(root) {
     const t = { enabled: false, hasToken: false, chats: [], events: {}, ...(App.config.telegram || {}) };
-    const ev = { alarm: true, ceremony: false, audio: true, system: true, ...t.events };
+    const ev = { alarm: true, ceremony: false, audio: true, system: true, daily: true, ...t.events };
     const putT = (patch, msg) => {
       const cur = App.config.telegram || {};
       App.config.telegram = { ...cur, ...patch, events: { ...(cur.events || {}), ...(patch.events || {}) }, hasToken: patch.token === null ? false : patch.token ? true : cur.hasToken };
@@ -412,7 +412,8 @@
         switchRow('Alarm başlayınca ve durunca', null, ev.alarm, (v) => putT({ events: { alarm: v } })),
         switchRow('Zil sesi çıkmayınca', 'Pano kapalı ya da sesi kapalıyken zil çalarsa', ev.audio, (v) => putT({ events: { audio: v } })),
         switchRow('Tören başlayınca', null, ev.ceremony, (v) => putT({ events: { ceremony: v } })),
-        switchRow('Sistem açılınca', 'Bilgisayar yeniden başladığında', ev.system, (v) => putT({ events: { system: v } }))]),
+        switchRow('Sabah kontrolü', 'İlk zilden önce: bugünkü program ve TV panosu durumu', ev.daily, (v) => putT({ events: { daily: v } })),
+        switchRow('Sistem açılınca', 'Bilgisayar yeniden başladığında, beklenmedik kapanmada ve güncellemede', ev.system, (v) => putT({ events: { system: v } }))]),
       group('Bildirim gidecek sohbetler', [
         ...t.chats.map((ch, i) => h('div', { class: 'set-row' }, h('span', { class: 'sr-ic' }, icon('send', 'sm')), h('span', { class: 'sr-tx' }, h('span', { class: 'sr-tt', text: ch.name })),
           h('span', { class: 'sr-ctl' }, h('button', { class: 'icon-btn sm', type: 'button', 'aria-label': 'Kaldır', onclick: async () => { t.chats.splice(i, 1); await putT({ chats: t.chats }, 'Kaldırıldı'); App.render(); } }, icon('trash', 'sm'))))),
@@ -428,25 +429,102 @@
   }
 
   // ================= SİSTEM =================
+  const ago = (ms) => {
+    const m = Math.round((Date.now() - ms) / 60000);
+    return m < 1 ? 'az önce' : m < 60 ? m + ' dk önce' : m < 1440 ? Math.round(m / 60) + ' saat önce' : Math.round(m / 1440) + ' gün önce';
+  };
+  const fmtDay = (d) => { const [y, mo, da] = d.split('-').map(Number); return da + ' ' + MONTHS[mo - 1] + ' ' + y; };
+  function statusRow(ok, title, sub) {
+    return h('div', { class: 'set-row' }, h('span', { class: 'sr-ic' + (ok === false ? ' danger' : ok ? ' ok' : '') }, icon(ok === false ? 'alert' : ok === null ? 'info' : 'check', 'sm')),
+      h('span', { class: 'sr-tx' }, h('span', { class: 'sr-tt' + (ok === false ? ' danger' : ''), text: title }), sub ? h('span', { class: 'sr-st', text: sub }) : null));
+  }
+  function updateRows(u, reload) {
+    const rows = [];
+    if (!u || !u.supported) {
+      rows.push(statusRow(null, 'Otomatik güncelleme kapalı', 'Sadece kurulum dosyasıyla (exe) kurulan programda çalışır. Şu an proje klasöründen çalışıyor; güncellemek için guncelle.bat.'));
+      return rows;
+    }
+    const txt = {
+      idle: ['Henüz kontrol edilmedi', null], checking: ['Kontrol ediliyor…', null], latest: ['Program güncel', true],
+      downloading: ['Yeni sürüm iniyor: ' + u.version + ' · %' + u.progress, null],
+      downloaded: ['Yeni sürüm hazır: ' + u.version, null], error: ['Güncelleme kontrol edilemedi', false]
+    }[u.state] || ['?', null];
+    rows.push(statusRow(txt[1], txt[0], u.state === 'downloaded' ? 'Ders yokken (akşam, gece ya da hafta sonu) kendiliğinden kurulur.' : u.state === 'error' ? (u.error || 'İnternet bağlantısını kontrol edin') : 'Kurulu sürüm: ' + u.current + (u.lastCheck ? ' · son kontrol ' + ago(u.lastCheck) : '')));
+    if (u.state === 'downloaded') {
+      rows.push(setRow({ icon: 'download', title: 'Şimdi kur', sub: 'Program 10-20 saniye kapanıp yeniden açılır; bu sırada zil çalmaz', onClick: async () => {
+        if (!(await confirmBox({ title: 'Güncelleme şimdi kurulsun mu?', text: 'Program kısa süre kapanıp yeniden açılır. Ders sırasındaysanız zil kaçabilir.', ok: 'Kur' }))) return;
+        await save(api('POST', '/update/install'), 'Kuruluyor, program birazdan yeniden açılacak');
+      } }));
+    } else {
+      rows.push(setRow({ icon: 'search', title: 'Güncellemeleri denetle', onClick: async () => { toast('Kontrol ediliyor…'); await api('POST', '/update/check'); reload(); } }));
+    }
+    return rows;
+  }
   async function system(root) {
-    const info = await api('GET', '/info');
+    const [info, hl] = await Promise.all([api('GET', '/info'), api('GET', '/health')]);
     root.innerHTML = '';
     const tests = [['student', 'Giriş zili'], ['teacher', 'Öğretmen zili'], ['end', 'Çıkış zili'], ['siren', 'Siren'], ['chime', 'Anons sesi'], ['deprem', 'Deprem'], ['yangin', 'Yangın']];
     const addr = (label, text) => h('div', { class: 'set-row stack' }, h('span', { class: 'sr-st', text: label }), h('div', { class: 'addr', text }));
+    const a = hl.audio || {};
+    const st = hl.startup || {};
+    const health = [
+      statusRow(a.ready > 0 ? true : false, a.ready > 0 ? 'TV panosu açık, ses hazır' : a.panos ? 'TV panosu açık ama sesi kapalı' : 'TV panosu açık değil',
+        a.ready > 0 ? null : a.panos ? 'Sistem odasındaki ekrana bir kez tıklayın' : 'Bu durumda zil çalmaz'),
+      statusRow(hl.lastBell ? (hl.lastBell.silent ? null : hl.lastBell.heard) : null,
+        hl.lastBell ? 'Son zil ' + hl.lastBell.time + (hl.lastBell.silent ? ' (sessiz)' : hl.lastBell.heard ? '' : ' · ses çıkmadı') : 'Program açıldığından beri zil çalmadı',
+        hl.nextBell ? 'Sıradaki: ' + hl.nextBell.time + ' · ' + hl.nextBell.label : hl.schoolDay ? 'Bugün başka zil yok' : 'Bugün ders yok'),
+      st.crashed ? statusRow(false, 'Program beklenmedik şekilde kapanmıştı', 'Son çalışma ' + new Date(st.lastAlive).toTimeString().slice(0, 5) + (st.missed && st.missed.length ? ' · çalmayan ziller: ' + st.missed.join(', ') : '') + ' (elektrik kesintisi ya da bilgisayar kapatıldı)') : null,
+      statusRow(hl.lastBackup ? true : null, hl.lastBackup ? 'Son otomatik yedek: ' + fmtDay(hl.lastBackup.date) : 'Henüz otomatik yedek yok', 'Her gün bir kez alınır, son 30 gün saklanır'),
+      statusRow(hl.telegram ? true : null, hl.telegram ? 'Sorun olursa telefona bildirim gider' : 'Telefona bildirim kapalı', hl.telegram ? null : 'Zil çalmazsa haberiniz olsun diye açmanızı öneririz'),
+      hl.telegram ? null : setRow({ icon: 'send', title: 'Telefona bildirimi kur', onClick: () => go('telegram') })
+    ];
     root.append(pageWrap(pageHead('Sistem ve yedekleme', null, { back: back() }),
+      group('Durum', health),
+      group('Güncelleme', updateRows(hl.update, () => go('system'))),
+      group('Yedekleme', [
+        setRow({ icon: 'calendar', title: 'Otomatik yedekler', sub: 'Günlük, son 30 gün · ayarlar, sesler, logo', value: hl.lastBackup ? fmtDay(hl.lastBackup.date) : '', onClick: () => go('backups') }),
+        setRow({ icon: 'download', title: 'Tam yedeği indir', sub: 'Ayarlar, sesler, logo ve medya tek dosyada (başka bilgisayara taşımak için)', onClick: downloadBackup }),
+        setRow({ icon: 'upload', title: 'Yedek dosyasından geri yükle', sub: 'PIN değişmez, şu anki ayarlar ayrıca saklanır', onClick: restoreBackup })]),
       group('Bağlantı adresleri', [
         addr('TV panosu (sistem odasındaki bilgisayarda)', 'http://localhost:' + (info.port || 3000) + '/pano/'),
-        ...(info.addresses || []).map((a) => addr('Kontrol paneli (okul ağından)', 'http://' + a + ':' + info.port + '/panel/'))]),
-      group('Yedekleme', [
-        setRow({ icon: 'download', title: 'Yedeği indir', sub: 'Ayarlar, sesler, logo ve medya tek dosyada', onClick: downloadBackup }),
-        setRow({ icon: 'upload', title: 'Yedekten geri yükle', sub: 'PIN değişmez, şu anki ayarlar ayrıca saklanır', onClick: restoreBackup })]),
+        ...(info.addresses || []).map((x) => addr('Kontrol paneli (okul ağından)', 'http://' + x + ':' + info.port + '/panel/'))]),
       group('TV\'de ses testi', [padBox(h('div', { class: 'row' }, tests.map(([k, n]) => h('button', { class: 'btn sm', type: 'button', onclick: () => save(api('POST', '/test-sound', { sound: k }), n + ' çalınıyor') }, icon('volume', 'sm'), n))))],
       'Sesi sistem odasındaki hoparlörlerden çalar.'),
       group('Diğer', [
         setRow({ icon: 'log', title: 'Kayıt', sub: 'Son olaylar', onClick: () => go('log') }),
         setRow({ icon: 'wand', title: 'Kurulum sihirbazı', onClick: () => App.wizard() }),
-        setRow({ icon: 'info', title: 'Program sürümü', value: info.build || '?' }),
+        setRow({ icon: 'info', title: 'Program sürümü', value: hl.version || info.build || '?' }),
         setRow({ icon: 'lock', title: 'Çıkış yap', danger: true, onClick: () => App.logout() })])));
+  }
+  async function backups(root) {
+    const list = await api('GET', '/backups');
+    root.innerHTML = '';
+    const today = new Date();
+    const todayKey = today.getFullYear() + '-' + pad(today.getMonth() + 1) + '-' + pad(today.getDate());
+    const dl = async (b) => {
+      try {
+        const r = await fetch('/api/backups/' + b.file, { headers: { 'x-pin': App.pin } });
+        if (!r.ok) throw new Error();
+        const url = URL.createObjectURL(await r.blob());
+        const el = h('a', { href: url, download: b.file }); document.body.appendChild(el); el.click(); el.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+      } catch (e) { toast('İndirilemedi', true); }
+    };
+    const restore = async (b) => {
+      if (!(await confirmBox({ title: fmtDay(b.date) + ' yedeğine dönülsün mü?', text: 'Ayarlar, zil programları, törenler ve duyurular o günkü haline döner. Medyadaki video ve afişler silinmez. PIN değişmez.', ok: 'Geri dön', danger: true }))) return;
+      const r = await save(api('POST', '/backups/' + b.file + '/restore'), fmtDay(b.date) + ' yedeğine dönüldü');
+      if (r.ok) { await App.reloadConfig(); go('system'); }
+    };
+    const rows = (Array.isArray(list) ? list : []).map((b) => h('div', { class: 'set-row' },
+      h('span', { class: 'sr-ic' }, icon('calendar', 'sm')),
+      h('span', { class: 'sr-tx' }, h('span', { class: 'sr-tt', text: fmtDay(b.date) + (b.date === todayKey ? ' · bugün' : '') }), h('span', { class: 'sr-st', text: Math.max(1, Math.round(b.size / 1024)) + ' KB' })),
+      h('span', { class: 'sr-ctl' },
+        h('button', { class: 'btn sm', type: 'button', onclick: () => restore(b) }, 'Geri dön'),
+        h('button', { class: 'icon-btn sm', type: 'button', 'aria-label': 'İndir', onclick: () => dl(b) }, icon('download', 'sm')))));
+    root.append(pageWrap(pageHead('Otomatik yedekler', 'Program her gün bir kez ayarların yedeğini alır. Yanlışlıkla bir şey silinir ya da bozulursa o günkü haline dönebilirsiniz.', { back: back('system', 'Sistem') }),
+      group('Yedekler', rows.length ? rows : [padBox(h('span', { class: 'muted', text: 'Henüz yedek yok. İlk yedek program açıldıktan bir dakika sonra alınır.' }))],
+        'Video ve afişler yer kaplamasın diye otomatik yedeğe girmez; onlar için "Tam yedeği indir"i kullanın.'),
+      group(null, [setRow({ icon: 'plus', title: 'Şimdi yedek al', onClick: async () => { await save(api('POST', '/backups/now'), 'Yedek alındı'); go('backups'); } })])));
   }
   async function downloadBackup() {
     try {
@@ -479,7 +557,7 @@
       }))));
   }
 
-  const PAGES = { home, school, security, tv, 'tv-status': tvStatus, 'tv-dim': tvDim, sounds, calendar, weather, telegram, system, log };
+  const PAGES = { home, school, security, tv, 'tv-status': tvStatus, 'tv-dim': tvDim, sounds, calendar, weather, telegram, system, backups, log };
   const ALIAS = { general: 'school', look: 'tv', notify: 'telegram' };
   function render(root) {
     const sub = ALIAS[App.sub.set] || App.sub.set || 'home';
