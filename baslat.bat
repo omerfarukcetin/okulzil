@@ -14,8 +14,13 @@ if errorlevel 1 (
 
 taskkill /IM electron.exe /F >nul 2>&1
 
-if not exist "node_modules\electron\dist" (
-  echo  Ilk acilis: gerekli paketler kuruluyor, birkac dakika surebilir...
+rem Electron yarim kurulduysa (path.txt yoksa) silip yeniden kurar
+if exist "node_modules\electron" if not exist "node_modules\electron\path.txt" (
+  echo  Electron eksik kurulmus, yeniden kuruluyor...
+  rmdir /s /q "node_modules\electron"
+)
+if not exist "node_modules\electron\path.txt" (
+  echo  Gerekli paketler kuruluyor, birkac dakika surebilir...
   call npm.cmd install --no-audit --no-fund
   if errorlevel 1 (
     echo.
