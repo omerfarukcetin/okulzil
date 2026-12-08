@@ -1,6 +1,7 @@
 // Electron kabuğu: sunucuyu başlatır, panoyu TV'lere tam ekran açar.
 const path = require('path');
-const { app, BrowserWindow, globalShortcut, powerSaveBlocker, dialog } = require('electron');
+const fs = require('fs');
+const { app, BrowserWindow, powerSaveBlocker, dialog, Tray, Menu, nativeImage, shell } = require('electron');
 const { startServer } = require('./server/server');
 
 const PORT = Number(process.env.ZIL_PORT) || 3000;
@@ -62,24 +63,124 @@ function setupUpdater() {
   return { status: () => ({ ...upd }), check, install };
 }
 
+// --- Pencere tercihi (bu bilgisayara özel) ---
+// Sistem odasında tam ekran olmalı; başka bir bilgisayarda denerken pencere ya da gizli kullanılabilir.
+const prefsFile = () => path.join(app.getPath('userData'), 'pencere.json');
+let prefs = { mode: 'fullscreen' };
+function loadPrefs() {
+  try { prefs = { ...prefs, ...JSON.parse(fs.readFileSync(prefsFile(), 'utf8')) }; } catch (e) { /* ilk açılış */ }
+}
+function savePrefs() {
+  try { fs.writeFileSync(prefsFile(), JSON.stringify(prefs)); } catch (e) { /* yoksay */ }
+}
+
 function createPano() {
+  const full = prefs.mode === 'fullscreen';
   pano = new BrowserWindow({
-    fullscreen: true,
-    kiosk: true,
-    frame: false,
+    width: 1280,
+    height: 760,
+    fullscreen: full,
+    kiosk: full,
+    show: prefs.mode !== 'hidden',
     autoHideMenuBar: true,
+    title: 'Okul Zil ve Pano',
+    icon: path.join(__dirname, 'build', 'icon.png'),
     backgroundColor: '#0E1A2B',
     webPreferences: { backgroundThrottling: false }
   });
+  pano.setMenuBarVisibility(false);
   pano.loadURL(`http://localhost:${PORT}/pano/`);
 
   // Pano çökerse ya da donarsa kendini yeniden yükler
   pano.webContents.on('render-process-gone', () => setTimeout(() => pano && pano.reload(), 2000));
   pano.on('unresponsive', () => pano && pano.reload());
   pano.webContents.on('did-fail-load', () => setTimeout(() => pano && pano.reload(), 3000));
+  // Pencere kapatma düğmesi programı kapatmasın: pano gizlenir, zil çalmaya devam eder
+  pano.on('close', (e) => {
+    if (quitting) return;
+    e.preventDefault();
+    setMode('hidden');
+    showTrayHint();
+  });
   pano.on('closed', () => { pano = null; });
   // Windows kapatılırken düzgün kapan (beklenmedik kapanma sayılmasın)
   pano.on('session-end', () => { quitting = true; if (server) { server.close(); server = null; } });
+  // Kısayollar sadece pano penceresindeyken çalışır (başka programların Ctrl+Shift+P'sini çalmasın)
+  pano.webContents.on('before-input-event', (e, input) => {
+    if (input.type !== 'keyDown' || !input.control || !input.shift) return;
+    const k = input.key.toLowerCase();
+    if (k === 'p' && !input.alt) { e.preventDefault(); togglePanel(); }
+    else if (k === 'f' && !input.alt) { e.preventDefault(); setMode(prefs.mode === 'fullscreen' ? 'window' : 'fullscreen'); }
+    else if (k === 'h' && !input.alt) { e.preventDefault(); setMode('hidden'); showTrayHint(); }
+    else if (k === 'q' && input.alt) { e.preventDefault(); askQuit(); }
+  });
+}
+
+// mode: fullscreen | window | hidden  (gizliyken de zil ve anons çalar)
+function setMode(mode) {
+  prefs.mode = mode;
+  savePrefs();
+  if (!pano) { createPano(); return refreshTray(); }
+  if (mode === 'hidden') {
+    pano.setKiosk(false);
+    pano.setFullScreen(false);
+    pano.hide();
+  } else if (mode === 'window') {
+    pano.setKiosk(false);
+    pano.setFullScreen(false);
+    pano.show();
+    pano.focus();
+  } else {
+    pano.show();
+    pano.setKiosk(true);
+    pano.focus();
+  }
+  refreshTray();
+}
+
+function askQuit() {
+  const r = dialog.showMessageBoxSync(pano && pano.isVisible() ? pano : null, { type: 'warning', buttons: ['Vazgeç', 'Kapat'], defaultId: 0, cancelId: 0, message: 'Zil programı kapatılsın mı?', detail: 'Kapalıyken zil çalmaz. Sadece ekranı kaldırmak istiyorsanız "Panoyu gizle"yi kullanın.' });
+  if (r === 1) { quitting = true; if (server) { server.close(); server = null; } app.exit(0); }
+}
+
+function openPanelInBrowser() {
+  shell.openExternal(`http://localhost:${PORT}/panel/`);
+}
+
+// --- Sistem tepsisi (saatin yanındaki simge) ---
+let tray = null;
+let hintShown = false;
+function trayIcon() {
+  const img = nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png'));
+  return img.isEmpty() ? img : img.resize({ width: 16, height: 16 });
+}
+function refreshTray() {
+  if (!tray) return;
+  const login = app.isPackaged ? app.getLoginItemSettings().openAtLogin : false;
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Okul Zil ve Pano', enabled: false },
+    { type: 'separator' },
+    { label: 'Tam ekran pano', type: 'radio', checked: prefs.mode === 'fullscreen', click: () => setMode('fullscreen') },
+    { label: 'Pencerede pano', type: 'radio', checked: prefs.mode === 'window', click: () => setMode('window') },
+    { label: 'Panoyu gizle (zil çalmaya devam eder)', type: 'radio', checked: prefs.mode === 'hidden', click: () => setMode('hidden') },
+    { type: 'separator' },
+    { label: 'Kontrol panelini aç (tarayıcıda)', click: openPanelInBrowser },
+    { label: 'Windows açılınca başlasın', type: 'checkbox', checked: login, enabled: app.isPackaged, click: (i) => { app.setLoginItemSettings({ openAtLogin: i.checked }); refreshTray(); } },
+    { type: 'separator' },
+    { label: 'Programı kapat…', click: askQuit }
+  ]));
+}
+function createTray() {
+  tray = new Tray(trayIcon());
+  tray.setToolTip('Okul Zil ve Pano — zil çalışıyor');
+  tray.on('click', () => setMode(prefs.mode === 'hidden' ? 'window' : prefs.mode));
+  tray.on('double-click', () => setMode('fullscreen'));
+  refreshTray();
+}
+function showTrayHint() {
+  if (hintShown || !tray || process.platform !== 'win32') return;
+  hintShown = true;
+  tray.displayBalloon({ title: 'Okul Zil arka planda çalışıyor', content: 'Zil ve anonslar çalmaya devam eder. Panoyu geri açmak için saatin yanındaki simgeye tıklayın.', iconType: 'info' });
 }
 
 // Ctrl+Shift+P: sistem odasındaki bilgisayarda küçük kontrol paneli.
@@ -115,20 +216,20 @@ app.whenReady().then(() => {
   // Ekran ve bilgisayar uykuya geçmesin
   powerSaveBlocker.start('prevent-display-sleep');
 
-  // Windows açılınca otomatik başla (paketlenmiş sürümde)
-  if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: true });
+  loadPrefs();
+  // Windows açılınca otomatik başla (paketlenmiş sürümde; ilk kurulumda bir kez açılır, sonra tepsi menüsünden değiştirilebilir)
+  if (app.isPackaged && !prefs.loginSet) {
+    app.setLoginItemSettings({ openAtLogin: true });
+    prefs.loginSet = true;
+    savePrefs();
+  }
 
+  createTray();
   setTimeout(createPano, 500);
-
-  globalShortcut.register('Control+Shift+P', togglePanel);
-  // Programdan çıkış (kiosk modunda başka yol yok)
-  globalShortcut.register('Control+Shift+Alt+Q', () => {
-    const r = dialog.showMessageBoxSync({ type: 'warning', buttons: ['Vazgeç', 'Kapat'], defaultId: 0, message: 'Zil programı kapatılsın mı? Kapalıyken zil çalmaz.' });
-    if (r === 1) { quitting = true; if (server) { server.close(); server = null; } app.exit(0); }
-  });
 });
 
-app.on('second-instance', () => { if (pano) pano.focus(); });
+// Masaüstü kısayoluna tekrar tıklanırsa: program zaten açık, panoyu göster
+app.on('second-instance', () => setMode(prefs.mode === 'hidden' ? 'window' : prefs.mode));
 app.on('window-all-closed', () => {
   // Pano kapanırsa yeniden aç; zil sistemi kapanmamalı
   if (quitting) return;
@@ -136,6 +237,5 @@ app.on('window-all-closed', () => {
 });
 app.on('before-quit', () => { quitting = true; });
 app.on('will-quit', () => {
-  globalShortcut.unregisterAll();
   if (server) { server.close(); server = null; }
 });

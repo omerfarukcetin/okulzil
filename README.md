@@ -7,8 +7,8 @@ Zil sistemi, koridor TV panosu, İstiklal Marşı / saygı duruşu törenleri ve
 
 - **Sistem odasındaki bilgisayar:** Program açılınca TV'lere giden ekranda tam ekran pano gösterilir. Zil, tören ve alarm sesleri bu bilgisayardan çıkar.
 - **Telefon / öğretmenler odası bilgisayarı:** Aynı ağdan `http://<sistem-odası-ip>:3000/panel/` adresi açılır, PIN ile girilir. Varsayılan PIN: **1234** (ilk iş değiştirin).
-- **Sistem odasında acil kullanım:** `Ctrl+Shift+P` küçük paneli açar (3 dk işlem yapılmazsa kapanır). Ekran TV'lere yansıdığı için kısa tutun.
-- **Programı kapatmak:** `Ctrl+Shift+Alt+Q`.
+- **Saatin yanındaki simge (sistem tepsisi):** Tam ekran pano / Pencerede pano / Panoyu gizle (gizliyken de zil ve anonslar çalar), Kontrol panelini aç, Windows açılınca başlasın, Programı kapat. Seçim bu bilgisayarda hatırlanır. Pano penceresinin X düğmesi programı kapatmaz, panoyu gizler.
+- **Pano ekranındayken kısayollar:** `Ctrl+Shift+F` tam ekran ↔ pencere, `Ctrl+Shift+H` gizle, `Ctrl+Shift+P` küçük kontrol paneli (3 dk işlem yapılmazsa kapanır), `Ctrl+Shift+Alt+Q` programı kapat. Kısayollar sadece pano penceresi öndeyken çalışır, başka programları etkilemez.
 
 ## Kurulum (Windows, önerilen)
 
