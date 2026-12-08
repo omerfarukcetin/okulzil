@@ -116,7 +116,7 @@ Panelde **Törenler** sayfasında:
 Panelde **Ayarlar › TV ekranı** (logo için **Ayarlar › Okul bilgileri**, medya için **Duyurular**):
 - **Okul logosu:** PNG (şeffaf arka planlı önerilir), SVG, JPG, WEBP. Logo ve okul adı için ayrı ayrı Küçük / Orta / Büyük boyut; koyu temada görünmeyen logolar için beyaz zemin seçeneği. Logo TV'de ve panelin üstünde görünür.
 - **Tema:** Gece, Gündüz, Okyanus, Orman, Bayrak, Kum, Yüksek kontrast. Vurgu rengi hazır renklerden ya da özel renk ile değiştirilebilir.
-- **Düzen:** Klasik (saat, zil, duyurular), Medya + bilgi (büyük video/afiş alanı + saat, zil, duyurular), Tam ekran medya (alt şeritte saat, duyuru, zil).
+- **Düzen:** Klasik (saat, zil, duyurular), Medya + bilgi (büyük video/afiş alanı + saat, zil, duyurular), Tam ekran medya (medya ekranın tamamında, altta ince bir şerit: saat, kayan yazı, zile kalan süre; duyurular, nöbetçiler, menü ve günün sözü kayan yazıda akar, şerit medyanın üstüne binmez).
 - **Teneffüs görünümü:** teneffüs (yeşil), öğle arası (turuncu) ve ders başlamadan önceki uyarı (sarı, yanıp söner) için ekran rengi değişir; teneffüste en büyük yazı "derse kalan süre" olur. Yazılar ("TENEFFÜS", "SINIFLARINIZA GEÇİN"...), renkler ve uyarının kaç dakika önce çıkacağı panelden değiştirilir.
 - **Medya:** JPG, PNG, WEBP, GIF, MP4, WEBM yüklenir (dosya başına en fazla 2 GB). Sıra, resim süresi, video sesi ve yayında olup olmadığı ayarlanır.
 - "Medyayı sadece teneffüs ve ders dışında göster" seçilirse ders sırasında Klasik düzene geçer.

@@ -273,6 +273,7 @@
     renderWeather();
     renderCountdowns();
     renderQuote();
+    renderFullTicker();
     renderAnnouncements();
     const day = state.day;
     setText('js-prog', day.schoolDay ? day.programName : day.reason);
@@ -326,6 +327,31 @@
     // Medya düzeninde kart yok; söz kayan yazıda da görünür
     const tick = (state.board && state.board.ticker) || state.schoolName;
     setText('js-ticker', tick + '   •   ' + q.kind + ': ' + q.text + (q.meaning ? ' (' + q.meaning + ')' : ''));
+  }
+
+  // Tam ekran medya: duyurular, kayan yazı, nöbetçi, menü ve günün sözü tek kayan yazıda
+  function renderFullTicker() {
+    if (!state) return;
+    const b = state.board || {};
+    const d = state.display || {};
+    const parts = [...(b.announcements || [])];
+    if (b.ticker) parts.push(b.ticker);
+    const duty = (b.duty || []).filter((x) => x.place || x.name).map((x) => x.place + (x.name ? ': ' + x.name : ''));
+    if (d.showDuty !== false && duty.length) parts.push('Nöbetçi öğretmenler: ' + duty.join(', '));
+    if (d.showMenu !== false && (b.menu || []).length) parts.push('Günün menüsü: ' + b.menu.join(', '));
+    const q = state.quote;
+    if (q) parts.push(q.kind + ': ' + q.text + (q.meaning ? ' (' + q.meaning + ')' : ''));
+    const text = parts.filter(Boolean).join('     •     ') || state.schoolName || '';
+    all('js-fticker').forEach((el) => { if (el.textContent !== text) { el.textContent = text; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; } });
+    fitTickers();
+  }
+
+  // Kayan yazı hızı metnin uzunluğundan bağımsız sabit kalsın (saniyede ~110 piksel)
+  function fitTickers() {
+    document.querySelectorAll('.ticker-track span').forEach((el) => {
+      const w = el.scrollWidth || 0;
+      if (w) el.style.animationDuration = Math.max(12, Math.round(w / 110)) + 's';
+    });
   }
 
   // ---------- Karartma: ders saatleri dışında TV siyah ----------
@@ -535,6 +561,7 @@
       if (shownId === 'scr-anthem') $('anthemVideo').pause();
       shownId = id;
       document.querySelectorAll('.screen').forEach((el) => el.classList.toggle('active', el.id === id));
+      requestAnimationFrame(fitTickers);
     }
     if (screen === 'normal' && layout !== 'classic' && !dimmed) playerSet(document.querySelector('#' + id + ' .media-box'), state.media);
     else playerStop();
