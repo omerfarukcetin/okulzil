@@ -28,7 +28,7 @@
 
   // ---------- Arama dizini ----------
   const INDEX = [
-    ['Okul adı', 'okul ismi ad', 'school'], ['Okul logosu', 'logo amblem boyut küçük büyük', 'school'], ['Okul adı ve logo boyutu', 'boyut büyüklük küçük orta büyük yazı', 'school'], ['Toplanma alanı', 'acil deprem yangın toplanma', 'school'],
+    ['Okul adı', 'okul ismi ad', 'school'], ['Okul logosu', 'logo amblem boyut küçük büyük', 'school'], ['Medya geçiş efekti', 'medya geçiş efekt animasyon kayma yakınlaşma bulanık', 'tv'], ['Alt şerit boyutu', 'tam ekran medya şerit bant alt kalın ince', 'tv'], ['Okul adı ve logo boyutu', 'boyut büyüklük küçük orta büyük yazı', 'school'], ['Toplanma alanı', 'acil deprem yangın toplanma', 'school'],
     ['PIN değiştir', 'pin şifre parola güvenlik', 'security'],
     ['TV teması', 'tema renk koyu açık gece gündüz', 'tv'], ['Vurgu rengi', 'renk vurgu', 'tv'], ['Ekran düzeni', 'düzen medya klasik tam ekran', 'tv'],
     ['Ekranda görünenler', 'nöbetçi menü hava geri sayım günün sözü atasözü deyim medya', 'tv'],
@@ -160,6 +160,10 @@
       group('Tema', [padBox(themes)]),
       group('Vurgu rengi', [padBox(sw)]),
       group('Düzen', [padBox(layouts)], noMedia ? 'Medya eklenmediyse TV her zaman Klasik düzende görünür. Medya: Duyurular sayfası.' : null),
+      group('Medya', [
+        selectRow('Geçiş efekti', 'Bir afiş ya da videodan diğerine geçerken', [['fade', 'Yumuşak geçiş'], ['slide', 'Kayarak'], ['zoom', 'Yavaş yakınlaşma']], d.mediaFx || 'fade', (v) => putDisplay({ mediaFx: v }, 'Kaydedildi')),
+        switchRow('Kenarları bulanık doldur', 'Dik afişlerde siyah boşluk yerine afişin bulanık hali', d.mediaBlur !== false, (v) => putDisplay({ mediaBlur: v }, 'Kaydedildi')),
+        setRow({ title: 'Alt şerit boyutu', sub: 'Tam ekran medya düzeninde saat ve kayan yazı şeridi', control: segmented([['small', 'İnce'], ['medium', 'Orta'], ['large', 'Kalın']], d.barSize || 'medium', (v) => putDisplay({ barSize: v }, 'Kaydedildi')) })]),
       group('Ekranda görünenler', [
         switchRow('Nöbetçi öğretmenler', null, d.showDuty !== false, (v) => putDisplay({ showDuty: v }, 'Kaydedildi')),
         switchRow('Yemek menüsü', null, d.showMenu !== false, (v) => putDisplay({ showMenu: v }, 'Kaydedildi')),

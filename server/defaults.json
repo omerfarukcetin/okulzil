@@ -341,6 +341,9 @@
     "logo": null,
     "logoSize": "medium",
     "nameSize": "medium",
+    "barSize": "medium",
+    "mediaFx": "fade",
+    "mediaBlur": true,
     "logoBg": false,
     "status": {
       "enabled": true,

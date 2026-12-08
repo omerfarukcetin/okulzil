@@ -253,6 +253,9 @@
     const sz = (v) => ({ normal: 'medium', big: 'large' }[v] || v || 'medium');
     document.body.dataset.logo = sz(d.logoSize);
     document.body.dataset.name = sz(d.nameSize);
+    document.body.dataset.bar = d.barSize || 'medium';
+    document.body.dataset.fx = d.mediaFx || 'fade';
+    document.body.classList.toggle('media-blur', d.mediaBlur !== false);
     document.body.classList.toggle('logo-bg', !!d.logoBg);
     all('js-duty-card').forEach((e) => e.classList.toggle('hide', d.showDuty === false));
     all('js-menu-card').forEach((e) => e.classList.toggle('hide', d.showMenu === false));
@@ -579,15 +582,15 @@
     player.key = key;
     player.list = list || [];
     if (!keepIndex) player.idx = -1;
+    const empty = box && box.querySelector('.media-empty');
+    if (empty) empty.classList.toggle('hide', player.list.length > 0);
     if (box && player.list.length) playerNext();
   }
   function playerStop() {
     clearTimeout(player.timer);
-    if (player.el) {
-      if (player.el.tagName === 'VIDEO') { player.el.pause(); player.el.removeAttribute('src'); player.el.load(); }
-      player.el.remove();
-      player.el = null;
-    }
+    player.token = null;
+    if (player.box) player.box.querySelectorAll('.media-slide').forEach((sl) => { stopVideos(sl); sl.remove(); });
+    if (player.el) { stopVideos(player.el); player.el.remove(); player.el = null; }
     player.box = null;
     player.key = '';
   }
@@ -597,16 +600,46 @@
     if (!player.box || !list.length) return;
     player.idx = (player.idx + 1) % list.length;
     const m = list[player.idx];
+    const box = player.box;
     const src = '/media/' + encodeURIComponent(m.file);
-    const skip = () => { clearTimeout(player.timer); player.timer = setTimeout(playerNext, list.length > 1 ? 300 : 5000); };
-    let el;
+    const token = {};
+    player.token = token;
+    const skip = () => { if (player.token !== token) return; clearTimeout(player.timer); player.timer = setTimeout(playerNext, list.length > 1 ? 300 : 5000); };
+    // Yeni slayt hazır olunca (resim yüklendi / video oynamaya başladı) eskisinin üstüne gelir: siyah ara yok
+    const slide = document.createElement('div');
+    slide.className = 'media-slide';
+    const reveal = () => {
+      if (player.token !== token || player.box !== box) { slide.remove(); return; }
+      const old = player.el;
+      slide.style.setProperty('--dur', (m.type === 'image' ? (m.duration || 10) + 1 : 20) + 's');
+      box.appendChild(slide);
+      void slide.offsetWidth;
+      slide.classList.add('in');
+      player.el = slide;
+      if (old) {
+        old.classList.remove('in');
+        old.classList.add('out');
+        setTimeout(() => { stopVideos(old); old.remove(); }, 1200);
+      }
+      const empty = box.querySelector('.media-empty');
+      if (empty) empty.classList.add('hide');
+    };
     if (m.type === 'image') {
-      el = new Image();
-      el.onerror = skip;
-      el.src = src;
-      player.timer = setTimeout(playerNext, (m.duration || 10) * 1000);
+      const img = new Image();
+      img.className = 'media-el';
+      img.onerror = skip;
+      img.onload = () => {
+        const bg = new Image();
+        bg.className = 'media-bg';
+        bg.src = src;
+        bg.alt = '';
+        slide.append(bg, img);
+        reveal();
+        player.timer = setTimeout(playerNext, (m.duration || 10) * 1000);
+      };
+      img.src = src;
     } else {
-      el = document.createElement('video');
+      const el = document.createElement('video');
       // Videolar HER ZAMAN sessiz: bilgisayar zil sistemine bağlı
       el.muted = true;
       el.defaultMuted = true;
@@ -614,20 +647,18 @@
       el.setAttribute('muted', '');
       el.onvolumechange = () => { if (!el.muted || el.volume > 0) { el.muted = true; el.volume = 0; } };
       el.playsInline = true;
+      el.className = 'media-el';
       el.onended = playerNext;
       el.onerror = skip;
+      let shown = false;
+      el.addEventListener('playing', () => { if (!shown) { shown = true; slide.append(el); reveal(); } });
       el.src = src;
       el.play().catch(skip);
       player.timer = setTimeout(playerNext, 30 * 60 * 1000); // güvenlik: takılırsa geç
     }
-    el.className = 'media-el';
-    const old = player.el;
-    player.box.appendChild(el);
-    player.el = el;
-    if (old) {
-      if (old.tagName === 'VIDEO') { old.pause(); old.removeAttribute('src'); old.load(); }
-      setTimeout(() => old.remove(), 600);
-    }
+  }
+  function stopVideos(root) {
+    root.querySelectorAll('video').forEach((v) => { v.pause(); v.removeAttribute('src'); v.load(); });
   }
 
 
