@@ -146,6 +146,7 @@ Her gün bir atasözü ya da deyim, anlamıyla TV'de görünür (Klasik düzende
 ## Ekran karartma
 
 Ayarlar › TV ekranı › **Ekran karartma**: ilk dersten belirli süre önceye ve son dersten belirli süre sonrasına kadar TV açık, dışında siyah ekran (hafta sonu ve tatiller dahil). Törenler, alarmlar ve anonslar karartmayı her zaman açar. Panelden "Şimdi karart" / "Şimdi aç" (3 saatliğine) ve "Otomatiğe dön".
+Karartma sırasında ekran tamamen siyah olmaz: köşede soluk bir saat ve "Ekran 08:20'de açılacak" gibi bir yazı durur (ekran yanmasın diye 5 dakikada bir yer değiştirir).
 
 ## Telefona bildirim (Telegram)
 

@@ -91,6 +91,16 @@ function createPano() {
   pano.setMenuBarVisibility(false);
   pano.loadURL(`http://localhost:${PORT}/pano/`);
 
+  // Ses kilidi: bazı Windows bilgisayarlarda ses ilk tıklamaya kadar kapalı kalıyor.
+  // Program, kullanıcı tıklamış gibi sesi kendisi açar (kimsenin ekrana tıklaması gerekmesin).
+  const unlockAudio = () => {
+    if (!pano || pano.isDestroyed()) return;
+    pano.webContents.executeJavaScript("document.dispatchEvent(new MouseEvent('click'))", true).catch(() => {});
+  };
+  pano.webContents.on('did-finish-load', () => { setTimeout(unlockAudio, 800); setTimeout(unlockAudio, 4000); });
+  const unlockTimer = setInterval(unlockAudio, 60 * 1000);
+  pano.on('closed', () => clearInterval(unlockTimer));
+
   // Pano çökerse ya da donarsa kendini yeniden yükler
   pano.webContents.on('render-process-gone', () => setTimeout(() => pano && pano.reload(), 2000));
   pano.on('unresponsive', () => pano && pano.reload());

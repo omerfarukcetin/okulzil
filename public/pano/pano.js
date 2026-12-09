@@ -376,8 +376,31 @@
     return (cur < start || cur > end) && !nearCer;
   }
   let dimmed = false;
+  let dimMoved = -1;
+  function dimInfo() {
+    const d = now();
+    setText('js-dim-clock', pad(d.getHours()) + ':' + pad(d.getMinutes()));
+    const dd = (state.display && state.display.dim) || {};
+    const day = state.day;
+    let txt = 'Ekran ders saatlerinde açılır';
+    if (state.dimOverride && state.dimOverride.until > Date.now()) txt = 'Ekran panelden karartıldı';
+    else if (day.schoolDay && day.lessons.length) {
+      const start = toMin(day.lessons[0].start) - (Number(dd.before) || 0);
+      if (d.getHours() * 60 + d.getMinutes() < start) txt = 'Ekran ' + pad(Math.floor(start / 60)) + ':' + pad(start % 60) + '\'de açılacak';
+    } else txt = 'Bugün ders yok';
+    setText('js-dim-text', txt);
+    // Her 5 dakikada bir yer değiştir (ekran yanmasın)
+    const slot = Math.floor(d.getTime() / 300000);
+    if (slot !== dimMoved) {
+      dimMoved = slot;
+      const el = document.querySelector('.dim-info');
+      el.style.setProperty('--dx', (25 + Math.random() * 50) + '%');
+      el.style.setProperty('--dy', (25 + Math.random() * 50) + '%');
+    }
+  }
   function applyDim() {
     const on = screen === 'normal' && shouldDim();
+    if (on) dimInfo();
     if (on === dimmed) return;
     dimmed = on;
     $('dim').classList.toggle('on', on);

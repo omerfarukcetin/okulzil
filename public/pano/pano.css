@@ -273,3 +273,7 @@ body.big-count #scr-classic .clock-card { flex: 1 1 auto; min-height: 0; flex-sh
 /* ---------- KARARTMA ---------- */
 .dim { position: absolute; inset: 0; background: #000; z-index: 100; display: none; }
 .dim.on { display: block; }
+/* Karartmada ekran tamamen siyah görünüp "bozuk" sanılmasın: soluk saat ve açılış saati, yanmaya karşı yer değiştirir */
+.dim-info { position: absolute; left: var(--dx, 50%); top: var(--dy, 50%); transform: translate(-50%, -50%); text-align: center; color: #3b4250; transition: left 2s, top 2s; }
+.dim-clock { font-size: 64px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 1px; }
+.dim-text { font-size: 18px; margin-top: 4px; color: #333a46; }
