@@ -627,10 +627,19 @@
     const src = '/media/' + encodeURIComponent(m.file);
     const token = {};
     player.token = token;
-    const skip = () => {
+    const post = (url, body) => { if (!PREVIEW) fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => {}); };
+    const skip = (err) => {
+      if (player.token !== token) return; // bu sırada başka medyaya geçilmiş: hata sayılmaz
+      if (err && err.name === 'AbortError') return; // oynatma bizim tarafımızdan durduruldu
       // Oynatılamayan medyayı panele bildir (örn. bu bilgisayarın çözemediği video biçimi)
-      if (!PREVIEW) fetch('/api/media-error', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: m.id }) }).catch(() => {});
-      if (player.token !== token) return; clearTimeout(player.timer); player.timer = setTimeout(playerNext, list.length > 1 ? 300 : 5000); };
+      const v = slide.querySelector('video') || pending;
+      const me = v && v.error;
+      const reason = me ? ['', 'iptal', 'ağ hatası', 'çözülemedi (decode)', 'biçim desteklenmiyor'][me.code] + (me.message ? ': ' + me.message : '') : err && err.name ? 'oynatılamadı: ' + err.name : m.type === 'image' ? 'resim açılamadı' : 'oynatılamadı';
+      post('/api/media-error', { id: m.id, reason });
+      clearTimeout(player.timer);
+      player.timer = setTimeout(playerNext, list.length > 1 ? 300 : 5000);
+    };
+    let pending = null;
     // Yeni slayt hazır olunca (resim yüklendi / video oynamaya başladı) eskisinin üstüne gelir: siyah ara yok
     const slide = document.createElement('div');
     slide.className = 'media-slide';
@@ -653,7 +662,7 @@
     if (m.type === 'image') {
       const img = new Image();
       img.className = 'media-el';
-      img.onerror = skip;
+      img.onerror = () => skip();
       img.onload = () => {
         const bg = new Image();
         bg.className = 'media-bg';
@@ -675,11 +684,14 @@
       el.playsInline = true;
       el.className = 'media-el';
       el.onended = playerNext;
-      el.onerror = skip;
+      el.onerror = () => skip();
       let shown = false;
+      pending = el;
       el.addEventListener('playing', () => {
         if (shown) return;
         shown = true;
+        if (player.token !== token) { el.pause(); el.removeAttribute('src'); el.load(); return; } // artık gösterilmeyecek
+        if (((state && state.mediaErrors) || []).includes(m.id)) post('/api/media-ok', { id: m.id });
         // Dikey videolarda kenarlar: videonun küçük, bulanık bir kopyası (küçük tuvale saniyede ~8 kare çizilir, işlemciyi yormaz)
         const bg = document.createElement('canvas');
         bg.className = 'media-bg';

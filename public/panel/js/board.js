@@ -148,6 +148,27 @@
   }
 
   // ---------- Medya ----------
+  // Video biçimi ve TV'nin oynatıp oynatamadığına göre açıklama
+  function videoLabel(v) {
+    if (!v || v.codec === 'unknown') return '';
+    const name = { h264: 'H.264', hevc: 'HEVC (H.265)', vp9: 'VP9', av1: 'AV1' }[v.codec] || v.codec;
+    return name + (v.profile ? ' ' + v.profile : '') + (v.width ? ' · ' + v.width + '×' + v.height : '');
+  }
+  function mediaWarning(m) {
+    const failed = ((App.state && App.state.mediaErrors) || []).includes(m.id);
+    const v = m.video;
+    const why = v && v.codec === 'hevc' ? 'Video HEVC (H.265) biçiminde; bu bilgisayar bu biçimi çözemiyor.'
+      : v && v.risky ? 'Video ' + videoLabel(v) + ' biçiminde (10 bit ya da yüksek renk); tarayıcılar bu türü çözemiyor.'
+      : null;
+    const fix = 'Çözüm: telefondan WhatsApp ile kendinize gönderip oradan kaydedin ya da HandBrake ile "Fast 1080p30" ayarında MP4\'e çevirip yeniden yükleyin.';
+    if (failed) {
+      const reason = ((App.state.mediaErrorReasons || {})[m.id]) || '';
+      return h('div', { class: 'small', style: { color: 'var(--bad)', marginTop: '4px' } },
+        h('b', { text: 'TV bu dosyayı oynatamadı, atlıyor. ' }), (why || (reason ? 'Hata: ' + reason + '. ' : '')) + ' ' + (m.type === 'video' ? fix : 'Dosya bozuk olabilir; yeniden yükleyin.'));
+    }
+    if (v && v.risky) return h('div', { class: 'small', style: { color: 'var(--warn)', marginTop: '4px' }, text: 'Dikkat: ' + why + ' TV oynatamazsa atlar. ' + fix });
+    return null;
+  }
   function mediaGroup() {
     const c = App.config;
     const prog = h('div', { class: 'progress hidden' }, h('div'));
@@ -196,8 +217,8 @@
           if (!(await confirmBox({ title: m.name + ' silinsin mi?', text: 'Dosya kalıcı olarak silinir.', ok: 'Sil', danger: true }))) return;
           await save(api('DELETE', '/media/' + m.id), 'Silindi'); App.reloadConfig();
         } }, icon('trash', 'sm')));
-      return h('div', { class: 'media-item' + (m.enabled === false || ['done', 'wait'].includes(rangeState(m)) ? ' off' : '') }, thumb, h('div', {}, h('div', { class: 'media-title', text: m.name }), h('div', { class: 'small muted', text: (m.type === 'image' ? 'Resim / afiş' : 'Video') + ' · ' + (i + 1) + '. sırada' }),
-        ((App.state && App.state.mediaErrors) || []).includes(m.id) ? h('div', { class: 'small', style: { color: 'var(--bad)', marginTop: '4px' }, text: 'TV bu dosyayı oynatamadı, atlıyor. Video ise MP4 (H.264) olarak kaydedip yeniden yükleyin.' }) : null, ctrl));
+      return h('div', { class: 'media-item' + (m.enabled === false || ['done', 'wait'].includes(rangeState(m)) ? ' off' : '') }, thumb, h('div', {}, h('div', { class: 'media-title', text: m.name }), h('div', { class: 'small muted', text: (m.type === 'image' ? 'Resim / afiş' : 'Video' + (videoLabel(m.video) ? ' · ' + videoLabel(m.video) : '')) + ' · ' + (i + 1) + '. sırada' }),
+        mediaWarning(m), ctrl));
     }));
 
     const d = c.display;
@@ -215,5 +236,17 @@
     return group('Medya', [padBox(dz, hint, list.length ? h('div', { style: { marginTop: '8px' } }, items) : null, cleanup)], 'Etkinlik videoları, resimler ve afişler TV\'de sırayla gösterilir.');
   }
 
-  App.pages.board = { render };
+  // TV bir medyayı oynatamadığında uyarı hemen görünsün (yazı yazılırken sayfa yenilenmez)
+  let errKey = '';
+  function onState() {
+    const k = ((App.state && App.state.mediaErrors) || []).join(',');
+    if (k === errKey) return;
+    const first = errKey === '' && !k;
+    errKey = k;
+    if (first) return;
+    const a = document.activeElement;
+    if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
+    App.render();
+  }
+  App.pages.board = { render, onState };
 })();

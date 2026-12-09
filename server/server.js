@@ -49,6 +49,8 @@ function buildId() {
   return h.digest('hex').slice(0, 10);
 }
 
+const { probe: probeVideo } = require('./videoinfo');
+
 function startServer({ dataDir, port, bundledSoundsDir, updater, appVersion }) {
   const BUILD = buildId();
   const SOZLER = require('./sozler.json');
@@ -114,6 +116,14 @@ function startServer({ dataDir, port, bundledSoundsDir, updater, appVersion }) {
   const state = { dimOverride: null, mode: 'normal', alarm: null, ceremony: null, skipNext: null, music: false };
   let ceremonyTimer = null;
   let lastBell = null;
+  // Eski yüklenmiş videoların biçimini bir kez tespit et (panelde uyarı için)
+  setTimeout(() => {
+    const todo = cfg().media.filter((m) => m.type === 'video' && !m.video);
+    if (!todo.length) return;
+    store.update((c) => {
+      for (const m of c.media) if (m.type === 'video' && !m.video) m.video = probeVideo(path.join(mediaDir, m.file)) || { codec: 'unknown' };
+    });
+  }, 3000);
   const mediaErrors = new Map();
 
   // --- SSE: pano ve paneller canlı olarak buradan dinler ---
@@ -142,6 +152,7 @@ function startServer({ dataDir, port, bundledSoundsDir, updater, appVersion }) {
       build: BUILD,
       audio: audioStatus(),
       mediaErrors: [...mediaErrors.keys()],
+      mediaErrorReasons: Object.fromEntries(mediaErrors),
       mode: state.mode,
       alarm: state.alarm,
       ceremony: state.ceremony,
@@ -350,12 +361,18 @@ function startServer({ dataDir, port, bundledSoundsDir, updater, appVersion }) {
   // Panonun oynatamadığı medya (örn. bilgisayarın çözemediği video biçimi): panelde uyarı gösterilir
   app.post('/api/media-error', (req, res) => {
     const id = String(req.body.id || '').slice(0, 40);
+    const reason = String(req.body.reason || '').slice(0, 120);
     const m = cfg().media.find((x) => x.id === id);
     if (m && !mediaErrors.has(id)) {
-      mediaErrors.set(id, Date.now());
-      log('UYARI: TV bu medyayı oynatamadı: ' + m.name);
+      mediaErrors.set(id, reason);
+      log('UYARI: TV bu medyayı oynatamadı: ' + m.name + (reason ? ' (' + reason + ')' : ''));
       pushState();
     }
+    res.json({ ok: true });
+  });
+  // Sonradan oynatabildiyse uyarı kalkar
+  app.post('/api/media-ok', (req, res) => {
+    if (mediaErrors.delete(String(req.body.id || ''))) pushState();
     res.json({ ok: true });
   });
 
@@ -1051,9 +1068,11 @@ function startServer({ dataDir, port, bundledSoundsDir, updater, appVersion }) {
         return res.status(400).json({ ok: false, error: size ? 'Dosya 2 GB sınırını aşıyor' : 'Dosya boş' });
       }
       const name = original.replace(/\.[^.]+$/, '') || file;
+      const video = type === 'video' ? probeVideo(dest) : null;
       store.update((c) => {
-        c.media.push({ id, file, type, name, duration: 10, enabled: true });
+        c.media.push({ id, file, type, name, duration: 10, enabled: true, ...(video ? { video } : {}) });
       });
+      if (video && video.risky) log('UYARI: ' + name + ' videosu ' + (video.codec === 'hevc' ? 'HEVC (H.265)' : 'H.264 ' + video.profile) + ' biçiminde; bazı bilgisayarlar oynatamaz');
       log('Medya eklendi: ' + name);
       pushState();
       res.json({ ok: true, id });
