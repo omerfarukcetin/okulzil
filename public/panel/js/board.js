@@ -148,6 +148,24 @@
   }
 
   // ---------- Medya ----------
+  // Medya adı: tıklayıp değiştirilir (bilgi satırında "Sıradaki: ..." olarak görünür)
+  function nameInput(m, saveMedia) {
+    const inp = h('input', { class: 'media-title', value: m.name || '', maxlength: 80, 'aria-label': 'Medya adı', title: 'Adı değiştirmek için tıklayın' });
+    let t = null;
+    const commit = () => {
+      clearTimeout(t);
+      const v = inp.value.trim();
+      if (!v) { inp.value = m.name; return; }
+      if (v === m.name) return;
+      m.name = v;
+      saveMedia('Ad kaydedildi');
+    };
+    inp.addEventListener('input', () => { clearTimeout(t); t = setTimeout(commit, 900); });
+    inp.addEventListener('blur', commit);
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape') { inp.value = m.name; inp.blur(); } });
+    return h('label', { class: 'media-name' }, inp, icon('edit', 'sm'));
+  }
+
   // Video biçimi ve TV'nin oynatıp oynatamadığına göre açıklama
   function videoLabel(v) {
     if (!v || v.codec === 'unknown') return '';
@@ -198,7 +216,7 @@
     dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('drag'); doUpload([...e.dataTransfer.files]); });
 
     const list = c.media || [];
-    const saveMedia = () => save(api('PUT', '/media', { items: list.map((m) => ({ id: m.id, duration: m.duration, enabled: m.enabled !== false, from: m.from || null, to: m.to || null })) }));
+    const saveMedia = (msg) => save(api('PUT', '/media', { items: list.map((m) => ({ id: m.id, name: m.name, duration: m.duration, enabled: m.enabled !== false, from: m.from || null, to: m.to || null })) }), msg);
     const items = h('div', {}, list.map((m, i) => {
       const thumb = m.type === 'image' ? h('img', { class: 'thumb', src: mediaUrl(m.file), alt: '' }) : h('video', { class: 'thumb', src: mediaUrl(m.file) + '#t=1', muted: true, preload: 'metadata' });
       if (thumb.tagName === 'VIDEO') thumb.muted = true;
@@ -217,7 +235,7 @@
           if (!(await confirmBox({ title: m.name + ' silinsin mi?', text: 'Dosya kalıcı olarak silinir.', ok: 'Sil', danger: true }))) return;
           await save(api('DELETE', '/media/' + m.id), 'Silindi'); App.reloadConfig();
         } }, icon('trash', 'sm')));
-      return h('div', { class: 'media-item' + (m.enabled === false || ['done', 'wait'].includes(rangeState(m)) ? ' off' : '') }, thumb, h('div', {}, h('div', { class: 'media-title', text: m.name }), h('div', { class: 'small muted', text: (m.type === 'image' ? 'Resim / afiş' : 'Video' + (videoLabel(m.video) ? ' · ' + videoLabel(m.video) : '')) + ' · ' + (i + 1) + '. sırada' }),
+      return h('div', { class: 'media-item' + (m.enabled === false || ['done', 'wait'].includes(rangeState(m)) ? ' off' : '') }, thumb, h('div', {}, nameInput(m, saveMedia), h('div', { class: 'small muted', text: (m.type === 'image' ? 'Resim / afiş' : 'Video' + (videoLabel(m.video) ? ' · ' + videoLabel(m.video) : '')) + ' · ' + (i + 1) + '. sırada' }),
         mediaWarning(m), ctrl));
     }));
 
