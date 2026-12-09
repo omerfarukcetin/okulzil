@@ -677,7 +677,30 @@
       el.onended = playerNext;
       el.onerror = skip;
       let shown = false;
-      el.addEventListener('playing', () => { if (!shown) { shown = true; slide.append(el); reveal(); } });
+      el.addEventListener('playing', () => {
+        if (shown) return;
+        shown = true;
+        // Dikey videolarda kenarlar: videonun küçük, bulanık bir kopyası (küçük tuvale saniyede ~8 kare çizilir, işlemciyi yormaz)
+        const bg = document.createElement('canvas');
+        bg.className = 'media-bg';
+        bg.width = 64; bg.height = 36;
+        const ctx = bg.getContext('2d');
+        let last = 0;
+        const draw = (t) => {
+          if (!el.getAttribute('src')) return; // video durduruldu
+          if (t - last > 120 && el.readyState >= 2 && el.videoWidth) {
+            last = t;
+            // Videonun ortasından ekran oranında (16:9) bir parça al: dikey videoda kenarlar uzamasın
+            const vw = el.videoWidth, vh = el.videoHeight;
+            const sh = Math.min(vh, vw * 9 / 16), sw = sh * 16 / 9;
+            try { ctx.drawImage(el, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, 64, 36); } catch (e) { /* yoksay */ }
+          }
+          requestAnimationFrame(draw);
+        };
+        slide.append(bg, el);
+        reveal();
+        requestAnimationFrame(draw);
+      });
       el.src = src;
       el.play().catch(skip);
       player.timer = setTimeout(playerNext, 30 * 60 * 1000); // güvenlik: takılırsa geç

@@ -162,7 +162,7 @@
       group('Düzen', [padBox(layouts)], noMedia ? 'Medya eklenmediyse TV her zaman Klasik düzende görünür. Medya: Duyurular sayfası.' : null),
       group('Medya', [
         selectRow('Geçiş efekti', 'Bir afiş ya da videodan diğerine geçerken', [['fade', 'Yumuşak geçiş'], ['slide', 'Kayarak'], ['zoom', 'Yavaş yakınlaşma']], d.mediaFx || 'fade', (v) => putDisplay({ mediaFx: v }, 'Kaydedildi')),
-        switchRow('Kenarları bulanık doldur', 'Dik afişlerde siyah boşluk yerine afişin bulanık hali', d.mediaBlur !== false, (v) => putDisplay({ mediaBlur: v }, 'Kaydedildi')),
+        switchRow('Kenarları bulanık doldur', 'Dikey afiş ve videolarda siyah boşluk yerine bulanık arka plan', d.mediaBlur !== false, (v) => putDisplay({ mediaBlur: v }, 'Kaydedildi')),
         setRow({ title: 'Alt şerit boyutu', sub: 'Tam ekran medya düzeninde saat ve kayan yazı şeridi', control: segmented([['small', 'İnce'], ['medium', 'Orta'], ['large', 'Kalın']], d.barSize || 'medium', (v) => putDisplay({ barSize: v }, 'Kaydedildi')) })]),
       group('Ekranda görünenler', [
         switchRow('Nöbetçi öğretmenler', null, d.showDuty !== false, (v) => putDisplay({ showDuty: v }, 'Kaydedildi')),
