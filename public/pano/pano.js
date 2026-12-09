@@ -692,34 +692,41 @@
         shown = true;
         if (player.token !== token) { el.pause(); el.removeAttribute('src'); el.load(); return; } // artık gösterilmeyecek
         if (((state && state.mediaErrors) || []).includes(m.id)) post('/api/media-ok', { id: m.id });
-        // Dikey videolarda kenarlar: videonun minicik bir kopyası. Bulanıklaştırma ve karartma bu küçük tuvalde yapılır
-        // (48×27 piksel), ekranda sadece büyütülür; ağır CSS bulanıklığı kullanılmaz, zayıf bilgisayarı yormaz.
-        const bg = document.createElement('canvas');
+        // Dikey videolarda kenarlar: videodan 3 saniyede bir tek kare alınır, minicik tuvalde bulanıklaştırılır
+        // ve iki katman arasında yumuşakça geçilir. Her karede iş yapılmadığı için video hiç takılmaz.
+        const bg = document.createElement('div');
         bg.className = 'media-bg live';
-        bg.width = 48; bg.height = 27;
-        const ctx = bg.getContext('2d');
+        const layers = [0, 1].map(() => {
+          const c = document.createElement('canvas');
+          c.width = 48; c.height = 27;
+          bg.appendChild(c);
+          return c;
+        });
         const tiny = document.createElement('canvas');
         tiny.width = 48; tiny.height = 27;
         const tctx = tiny.getContext('2d');
-        ctx.filter = 'blur(3px) brightness(0.55) saturate(1.2)';
-        let last = 0;
-        const draw = (t) => {
-          if (!el.getAttribute('src')) return; // video durduruldu
-          if (t - last > 250 && el.readyState >= 2 && el.videoWidth && !document.hidden) {
-            last = t;
-            // Videonun ortasından ekran oranında (16:9) bir parça al: dikey videoda kenarlar uzamasın
-            const vw = el.videoWidth, vh = el.videoHeight;
-            const sh = Math.min(vh, vw * 9 / 16), sw = sh * 16 / 9;
-            try {
-              tctx.drawImage(el, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, 48, 27);
-              ctx.drawImage(tiny, -4, -3, 56, 33);
-            } catch (e) { /* yoksay */ }
-          }
-          requestAnimationFrame(draw);
+        let front = 0;
+        const grab = () => {
+          if (!el.getAttribute('src')) return clearInterval(grabTimer); // video durduruldu
+          if (el.readyState < 2 || !el.videoWidth || document.hidden) return;
+          // Videonun ortasından ekran oranında (16:9) bir parça al: dikey videoda kenarlar uzamasın
+          const vw = el.videoWidth, vh = el.videoHeight;
+          const sh = Math.min(vh, vw * 9 / 16), sw = sh * 16 / 9;
+          const next = layers[1 - front];
+          try {
+            tctx.drawImage(el, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, 48, 27);
+            const ctx = next.getContext('2d');
+            ctx.filter = 'blur(3px) brightness(0.55) saturate(1.2)';
+            ctx.drawImage(tiny, -4, -3, 56, 33);
+          } catch (e) { return; }
+          next.classList.add('on');
+          layers[front].classList.remove('on');
+          front = 1 - front;
         };
+        const grabTimer = setInterval(grab, 3000);
+        setTimeout(grab, 50);
         slide.append(bg, el);
         reveal();
-        requestAnimationFrame(draw);
       });
       el.src = src;
       el.play().catch(skip);
