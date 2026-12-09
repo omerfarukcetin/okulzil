@@ -692,20 +692,28 @@
         shown = true;
         if (player.token !== token) { el.pause(); el.removeAttribute('src'); el.load(); return; } // artık gösterilmeyecek
         if (((state && state.mediaErrors) || []).includes(m.id)) post('/api/media-ok', { id: m.id });
-        // Dikey videolarda kenarlar: videonun küçük, bulanık bir kopyası (küçük tuvale saniyede ~8 kare çizilir, işlemciyi yormaz)
+        // Dikey videolarda kenarlar: videonun minicik bir kopyası. Bulanıklaştırma ve karartma bu küçük tuvalde yapılır
+        // (48×27 piksel), ekranda sadece büyütülür; ağır CSS bulanıklığı kullanılmaz, zayıf bilgisayarı yormaz.
         const bg = document.createElement('canvas');
-        bg.className = 'media-bg';
-        bg.width = 64; bg.height = 36;
+        bg.className = 'media-bg live';
+        bg.width = 48; bg.height = 27;
         const ctx = bg.getContext('2d');
+        const tiny = document.createElement('canvas');
+        tiny.width = 48; tiny.height = 27;
+        const tctx = tiny.getContext('2d');
+        ctx.filter = 'blur(3px) brightness(0.55) saturate(1.2)';
         let last = 0;
         const draw = (t) => {
           if (!el.getAttribute('src')) return; // video durduruldu
-          if (t - last > 120 && el.readyState >= 2 && el.videoWidth) {
+          if (t - last > 250 && el.readyState >= 2 && el.videoWidth && !document.hidden) {
             last = t;
             // Videonun ortasından ekran oranında (16:9) bir parça al: dikey videoda kenarlar uzamasın
             const vw = el.videoWidth, vh = el.videoHeight;
             const sh = Math.min(vh, vw * 9 / 16), sw = sh * 16 / 9;
-            try { ctx.drawImage(el, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, 64, 36); } catch (e) { /* yoksay */ }
+            try {
+              tctx.drawImage(el, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, 48, 27);
+              ctx.drawImage(tiny, -4, -3, 56, 33);
+            } catch (e) { /* yoksay */ }
           }
           requestAnimationFrame(draw);
         };
