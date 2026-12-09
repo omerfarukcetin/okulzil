@@ -73,7 +73,7 @@ function startServer({ dataDir, port, bundledSoundsDir, updater, appVersion }) {
   fs.mkdirSync(path.join(soundsDir, 'muzik'), { recursive: true });
   const mediaDir = path.join(dataDir, 'media');
   fs.mkdirSync(mediaDir, { recursive: true });
-  const MEDIA_TYPES = { jpg: 'image', jpeg: 'image', png: 'image', webp: 'image', gif: 'image', mp4: 'video', webm: 'video', m4v: 'video' };
+  const MEDIA_TYPES = { jpg: 'image', jpeg: 'image', png: 'image', webp: 'image', gif: 'image', mp4: 'video', webm: 'video', m4v: 'video', mov: 'video' };
 
   const logFile = path.join(dataDir, 'kayit.log');
   const recent = [];
@@ -114,6 +114,7 @@ function startServer({ dataDir, port, bundledSoundsDir, updater, appVersion }) {
   const state = { dimOverride: null, mode: 'normal', alarm: null, ceremony: null, skipNext: null, music: false };
   let ceremonyTimer = null;
   let lastBell = null;
+  const mediaErrors = new Map();
 
   // --- SSE: pano ve paneller canlı olarak buradan dinler ---
   const clients = new Set();
@@ -140,6 +141,7 @@ function startServer({ dataDir, port, bundledSoundsDir, updater, appVersion }) {
     return {
       build: BUILD,
       audio: audioStatus(),
+      mediaErrors: [...mediaErrors.keys()],
       mode: state.mode,
       alarm: state.alarm,
       ceremony: state.ceremony,
@@ -312,7 +314,11 @@ function startServer({ dataDir, port, bundledSoundsDir, updater, appVersion }) {
   app.use('/media', express.static(mediaDir, {
     maxAge: '1d',
     // Yüklenen SVG içindeki betikler çalışmasın
-    setHeaders: (res, p) => { if (p.endsWith('.svg')) res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox"); }
+    setHeaders: (res, p) => {
+      if (p.endsWith('.svg')) res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+      // MOV (iPhone videoları) MP4 ile aynı yapıda; tarayıcı "video/mp4" görünce oynatır
+      if (/\.mov$/i.test(p)) res.set('Content-Type', 'video/mp4');
+    }
   }));
   app.use('/sounds', express.static(soundsDir));
   if (bundledSoundsDir) app.use('/sounds', express.static(bundledSoundsDir));
@@ -339,6 +345,18 @@ function startServer({ dataDir, port, bundledSoundsDir, updater, appVersion }) {
       for (const f of fs.readdirSync(dir)) if (/\.(mp3|ogg|wav|m4a)$/i.test(f)) files.add('muzik/' + f);
     }
     res.json([...files]);
+  });
+
+  // Panonun oynatamadığı medya (örn. bilgisayarın çözemediği video biçimi): panelde uyarı gösterilir
+  app.post('/api/media-error', (req, res) => {
+    const id = String(req.body.id || '').slice(0, 40);
+    const m = cfg().media.find((x) => x.id === id);
+    if (m && !mediaErrors.has(id)) {
+      mediaErrors.set(id, Date.now());
+      log('UYARI: TV bu medyayı oynatamadı: ' + m.name);
+      pushState();
+    }
+    res.json({ ok: true });
   });
 
   app.post('/api/pano-status', (req, res) => {
@@ -619,11 +637,11 @@ function startServer({ dataDir, port, bundledSoundsDir, updater, appVersion }) {
 
   // --- Tören ekranları için görsel ve video (bayrak videosu vb.) ---
   const IMG_EXT = ['png', 'jpg', 'jpeg', 'webp', 'svg', 'gif'];
-  const VID_EXT = ['mp4', 'webm', 'm4v'];
+  const VID_EXT = ['mp4', 'webm', 'm4v', 'mov'];
   api.post('/image/upload', (req, res) => {
     const ext = path.extname(String(req.query.name || '')).slice(1).toLowerCase();
     const isVideo = VID_EXT.includes(ext);
-    if (!IMG_EXT.includes(ext) && !isVideo) return res.status(400).json({ ok: false, error: 'Görsel (PNG, JPG, WEBP, SVG, GIF) ya da video (MP4, WEBM) olmalı' });
+    if (!IMG_EXT.includes(ext) && !isVideo) return res.status(400).json({ ok: false, error: 'Görsel (PNG, JPG, WEBP, SVG, GIF) ya da video (MP4, MOV, WEBM) olmalı' });
     const LIMIT = (isVideo ? 1024 : 20) * 1024 * 1024;
     const file = 'img-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) + '.' + ext;
     const dest = path.join(mediaDir, file);
@@ -1011,7 +1029,7 @@ function startServer({ dataDir, port, bundledSoundsDir, updater, appVersion }) {
     const original = String(req.query.name || '').slice(0, 120);
     const ext = path.extname(original).slice(1).toLowerCase();
     const type = MEDIA_TYPES[ext];
-    if (!type) return res.status(400).json({ ok: false, error: 'Desteklenen dosyalar: JPG, PNG, WEBP, GIF, MP4, WEBM' });
+    if (!type) return res.status(400).json({ ok: false, error: 'Desteklenen dosyalar: JPG, PNG, WEBP, GIF, MP4, MOV, WEBM' });
     const id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const file = id + '.' + ext;
     const dest = path.join(mediaDir, file);

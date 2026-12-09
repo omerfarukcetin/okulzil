@@ -627,7 +627,10 @@
     const src = '/media/' + encodeURIComponent(m.file);
     const token = {};
     player.token = token;
-    const skip = () => { if (player.token !== token) return; clearTimeout(player.timer); player.timer = setTimeout(playerNext, list.length > 1 ? 300 : 5000); };
+    const skip = () => {
+      // Oynatılamayan medyayı panele bildir (örn. bu bilgisayarın çözemediği video biçimi)
+      if (!PREVIEW) fetch('/api/media-error', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: m.id }) }).catch(() => {});
+      if (player.token !== token) return; clearTimeout(player.timer); player.timer = setTimeout(playerNext, list.length > 1 ? 300 : 5000); };
     // Yeni slayt hazır olunca (resim yüklendi / video oynamaya başladı) eskisinin üstüne gelir: siyah ara yok
     const slide = document.createElement('div');
     slide.className = 'media-slide';

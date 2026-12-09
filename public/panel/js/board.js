@@ -169,8 +169,8 @@
     };
     const dz = h('div', { class: 'dropzone' },
       icon('upload', 'lg'), h('div', { style: { marginTop: '6px', fontWeight: 600 }, text: 'Video, resim ya da afişleri buraya sürükleyin' }),
-      h('div', { class: 'small', text: 'MP4, WEBM, JPG, PNG, WEBP, GIF · videolar her zaman sessiz oynar' }),
-      h('button', { class: 'btn primary', type: 'button', onclick: async () => { const fs = await pickFile('image/*,video/mp4,video/webm', true); if (fs.length) doUpload(fs); } }, 'Dosya seç'),
+      h('div', { class: 'small', text: 'MP4, MOV, WEBM, JPG, PNG, WEBP, GIF · videolar her zaman sessiz oynar' }),
+      h('button', { class: 'btn primary', type: 'button', onclick: async () => { const fs = await pickFile('image/*,video/*,.mov', true); if (fs.length) doUpload(fs); } }, 'Dosya seç'),
       prog, progText);
     dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('drag'); });
     dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
@@ -196,7 +196,8 @@
           if (!(await confirmBox({ title: m.name + ' silinsin mi?', text: 'Dosya kalıcı olarak silinir.', ok: 'Sil', danger: true }))) return;
           await save(api('DELETE', '/media/' + m.id), 'Silindi'); App.reloadConfig();
         } }, icon('trash', 'sm')));
-      return h('div', { class: 'media-item' + (m.enabled === false || ['done', 'wait'].includes(rangeState(m)) ? ' off' : '') }, thumb, h('div', {}, h('div', { class: 'media-title', text: m.name }), h('div', { class: 'small muted', text: (m.type === 'image' ? 'Resim / afiş' : 'Video') + ' · ' + (i + 1) + '. sırada' }), ctrl));
+      return h('div', { class: 'media-item' + (m.enabled === false || ['done', 'wait'].includes(rangeState(m)) ? ' off' : '') }, thumb, h('div', {}, h('div', { class: 'media-title', text: m.name }), h('div', { class: 'small muted', text: (m.type === 'image' ? 'Resim / afiş' : 'Video') + ' · ' + (i + 1) + '. sırada' }),
+        ((App.state && App.state.mediaErrors) || []).includes(m.id) ? h('div', { class: 'small', style: { color: 'var(--bad)', marginTop: '4px' }, text: 'TV bu dosyayı oynatamadı, atlıyor. Video ise MP4 (H.264) olarak kaydedip yeniden yükleyin.' }) : null, ctrl));
     }));
 
     const d = c.display;
