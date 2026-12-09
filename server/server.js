@@ -160,7 +160,11 @@ function startServer({ dataDir, port, bundledSoundsDir, updater, appVersion }) {
       music: state.music,
       day: scheduler.today(),
       schoolName: c.schoolName,
-      board: { ...c.board, announcements: c.board.announcements.filter((a) => inRange(a, localDay())).map((a) => a.text) },
+      board: {
+        ...c.board,
+        announcements: c.board.announcements.filter((a) => inRange(a, localDay())).map((a) => a.text),
+        achievements: (c.board.achievements || []).filter((a) => a.enabled !== false && inRange(a, localDay()))
+      },
       emergency: c.emergency,
       display: c.display,
       weather: weather && (c.weather || {}).enabled ? weather : null,
@@ -597,7 +601,20 @@ function startServer({ dataDir, port, bundledSoundsDir, updater, appVersion }) {
         ticker: String(b.ticker || '').slice(0, 300),
         countdowns: Array.isArray(b.countdowns)
           ? b.countdowns.filter((x) => x && /^\d{4}-\d{2}-\d{2}$/.test(x.date || '')).map((x) => ({ title: String(x.title || '').trim().slice(0, 60) || 'Etkinlik', date: x.date })).slice(0, 20)
-          : (c.board.countdowns || [])
+          : (c.board.countdowns || []),
+        // Başarı kartları: TV'de medyayla birlikte dönen tebrik kartları
+        achievements: Array.isArray(b.achievements)
+          ? b.achievements.filter((x) => x && (String(x.title || '').trim() || String(x.who || '').trim())).slice(0, 40).map((x) => ({
+            id: /^[a-z0-9]{4,20}$/.test(x.id || '') ? x.id : Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+            title: String(x.title || '').trim().slice(0, 80),
+            who: String(x.who || '').trim().slice(0, 120),
+            text: String(x.text || '').trim().slice(0, 300),
+            photo: /^img-[a-z0-9]+\.(png|jpe?g|webp|gif)$/i.test(x.photo || '') ? x.photo : undefined,
+            from: cleanDate(x.from),
+            to: cleanDate(x.to),
+            enabled: x.enabled !== false
+          }))
+          : (c.board.achievements || [])
       };
     });
     pushState();

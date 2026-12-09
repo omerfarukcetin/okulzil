@@ -394,3 +394,15 @@ svg.chev { color: var(--faint); }
   .ann-row .icon-btn { margin-left: auto; }
 }
 .sr-ic.ok { color: var(--ok); background: var(--ok-soft); }
+
+/* Başarı kartları düzenleyici */
+.ach-list { display: flex; flex-direction: column; gap: 12px; }
+.ach-item { display: flex; gap: 14px; align-items: flex-start; padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.ach-item.off { opacity: .6; }
+.ach-thumb { flex: 0 0 auto; width: 84px; height: 104px; border-radius: 12px; border: 1.5px dashed var(--border); background: var(--bg); color: var(--muted); display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; padding: 0; }
+.ach-thumb span { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.ach-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.ach-thumb:hover { border-color: var(--primary); color: var(--primary); }
+.ach-fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.ach-fields textarea { resize: vertical; min-height: 54px; font: inherit; }
+@media (max-width: 600px) { .ach-thumb { width: 64px; height: 80px; } .ach-item { gap: 10px; padding: 10px; } }

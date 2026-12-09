@@ -569,7 +569,7 @@
   function currentLayout() {
     if (!state) return 'classic';
     const d = state.display || {};
-    const media = state.media || [];
+    const media = playlist();
     if (!media.length || d.layout === 'classic') return 'classic';
     if (d.mediaOnlyBreaks && inLesson) return 'classic';
     return d.layout === 'fullmedia' ? 'fullmedia' : 'media';
@@ -590,8 +590,63 @@
       document.querySelectorAll('.screen').forEach((el) => el.classList.toggle('active', el.id === id));
       requestAnimationFrame(fitTickers);
     }
-    if (screen === 'normal' && layout !== 'classic' && !dimmed) playerSet(document.querySelector('#' + id + ' .media-box'), state.media);
+    if (screen === 'normal' && layout !== 'classic' && !dimmed) playerSet(document.querySelector('#' + id + ' .media-box'), playlist());
     else playerStop();
+  }
+
+  // Oynatma listesi: medya + başarı kartları (kartlar medyaların arasına eşit aralıklarla serpiştirilir)
+  const CARD_SECONDS = 12;
+  const hashStr = (t) => { let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+  function playlist() {
+    const media = (state && state.media) || [];
+    const cards = ((state && state.board && state.board.achievements) || []).map((a) => ({
+      id: 'ach-' + a.id + '-' + hashStr([a.title, a.who, a.text, a.photo].join('~')),
+      type: 'card', duration: CARD_SECONDS, name: a.title || a.who, ach: a
+    }));
+    if (!cards.length) return media;
+    if (!media.length) return cards;
+    const out = [];
+    const every = Math.max(1, Math.ceil(media.length / cards.length));
+    let k = 0;
+    media.forEach((m, i) => {
+      out.push(m);
+      if ((i + 1) % every === 0 && k < cards.length) out.push(cards[k++]);
+    });
+    while (k < cards.length) out.push(cards[k++]);
+    return out;
+  }
+
+  // Başarı kartı: fotoğraf (varsa), "TEBRİKLER", başlık, kim, açıklama; hafif konfeti
+  function buildCard(a) {
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+    const card = el('div', 'ach' + (a.photo ? ' has-photo' : ''));
+    const conf = el('div', 'ach-confetti');
+    for (let i = 0; i < 26; i++) {
+      const c = el('i');
+      c.style.left = (Math.random() * 100) + '%';
+      c.style.animationDelay = (-Math.random() * 9) + 's';
+      c.style.animationDuration = (7 + Math.random() * 5) + 's';
+      c.style.background = ['#F5C451', '#FFFFFF', '#F07167', '#56CFE1', '#B794F6'][i % 5];
+      conf.appendChild(c);
+    }
+    card.appendChild(conf);
+    if (a.photo) {
+      const ph = el('div', 'ach-photo');
+      const img = el('img');
+      img.src = '/media/' + encodeURIComponent(a.photo);
+      img.alt = '';
+      ph.appendChild(img);
+      card.appendChild(ph);
+    } else {
+      card.appendChild(el('div', 'ach-medal', '🏆'));
+    }
+    const tx = el('div', 'ach-text');
+    tx.appendChild(el('div', 'ach-tag', 'TEBRİKLER'));
+    if (a.title) tx.appendChild(el('div', 'ach-title', a.title));
+    if (a.who) tx.appendChild(el('div', 'ach-who', a.who));
+    if (a.text) tx.appendChild(el('div', 'ach-desc', a.text));
+    card.appendChild(tx);
+    return card;
   }
 
   // ---------- Medya oynatıcı ----------
@@ -716,7 +771,16 @@
       const empty = box.querySelector('.media-empty');
       if (empty) empty.classList.add('hide');
     };
-    if (m.type === 'image') {
+    if (m.type === 'card') {
+      const card = buildCard(m.ach);
+      const go = () => {
+        slide.appendChild(card);
+        reveal();
+        player.timer = setTimeout(playerNext, (m.duration || CARD_SECONDS) * 1000);
+      };
+      const im = card.querySelector('.ach-photo img');
+      if (im && !im.complete) { im.onload = go; im.onerror = () => { im.parentNode.remove(); card.classList.remove('has-photo'); go(); }; } else go();
+    } else if (m.type === 'image') {
       const img = new Image();
       img.className = 'media-el';
       img.onerror = () => skip();

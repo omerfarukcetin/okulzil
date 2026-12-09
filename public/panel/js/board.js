@@ -11,7 +11,8 @@
         duty: b.duty.filter((x) => x.place.trim() || x.name.trim()).map((x) => ({ place: x.place.trim() || '—', name: x.name.trim() })),
         menu: b.menu.map((x) => x.trim()).filter(Boolean),
         ticker: (b.ticker || '').trim(),
-        countdowns: b.countdowns.filter((x) => x.date).map((x) => ({ title: x.title.trim() || 'Etkinlik', date: x.date }))
+        countdowns: b.countdowns.filter((x) => x.date).map((x) => ({ title: x.title.trim() || 'Etkinlik', date: x.date })),
+        achievements: (b.achievements || []).filter((x) => (x.title || '').trim() || (x.who || '').trim())
       }), 'TV\'de yayında');
     }, 700);
   }
@@ -56,6 +57,56 @@
         h('div', { class: 'row', style: { flexWrap: 'wrap' } }, quick('Bugün', add(0), add(0)), quick('Yarın', add(1), add(1)), quick('1 hafta', add(0), add(6)), quick('1 ay', add(0), add(29))),
         field('Başlangıç', from), field('Bitiş (bu gün dahil)', to)),
       foot: [h('button', { class: 'btn', type: 'button', onclick: () => done(true) }, 'Her gün göster'), h('button', { class: 'btn primary', type: 'button', onclick: () => done(false) }, 'Kaydet')] });
+  }
+
+  // ---------- Başarı kartları ----------
+  function achEditor(list) {
+    const box = h('div', { class: 'ach-list' });
+    const draw = () => {
+      box.innerHTML = '';
+      if (!list.length) box.append(h('div', { class: 'muted small', text: 'Henüz başarı kartı yok. Örn. "İl birinciliği · Robotik takımımız".' }));
+      list.forEach((a, i) => {
+        const inp = (key, ph, tag = 'input') => {
+          const e = h(tag, { value: a[key] || '', placeholder: ph, 'aria-label': ph, rows: tag === 'textarea' ? 2 : undefined });
+          if (tag === 'textarea') e.value = a[key] || '';
+          e.addEventListener('input', () => { a[key] = e.value; saveBoard(); });
+          return e;
+        };
+        const photo = h('button', { class: 'ach-thumb', type: 'button', title: 'Fotoğraf seç' },
+          a.photo ? h('img', { src: mediaUrl(a.photo), alt: '' }) : h('span', {}, icon('image'), h('small', { text: 'Fotoğraf' })));
+        photo.onclick = async () => {
+          const fs = await pickFile('image/*');
+          if (!fs.length) return;
+          toast('Yükleniyor…');
+          const r = await upload('/image/upload?name=' + encodeURIComponent(fs[0].name), fs[0]);
+          if (!r.ok) return toast(r.error || 'Yüklenemedi', true);
+          a.photo = r.file; saveBoard(); draw();
+        };
+        const on = h('input', { type: 'checkbox', checked: a.enabled !== false });
+        on.onchange = () => { a.enabled = on.checked; saveBoard(); draw(); };
+        box.append(h('div', { class: 'ach-item' + (a.enabled === false || ['done', 'wait'].includes(rangeState(a)) ? ' off' : '') },
+          photo,
+          h('div', { class: 'ach-fields' },
+            inp('title', 'Başlık (örn. İl Birinciliği)'),
+            inp('who', 'Kim? (örn. Robotik Takımımız · 7-A Ayşe Yılmaz)'),
+            inp('text', 'Kısa açıklama (isteğe bağlı)', 'textarea'),
+            h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '8px' } },
+              dateChip(a, () => { saveBoard(); draw(); }),
+              h('label', { class: 'row small', style: { gap: '6px' } }, on, 'Yayında'),
+              a.photo ? h('button', { class: 'btn sm', type: 'button', onclick: () => { a.photo = undefined; saveBoard(); draw(); } }, 'Fotoğrafı kaldır') : null,
+              h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Sil', style: { marginLeft: 'auto' }, onclick: async () => {
+                if (!(await confirmBox({ title: 'Başarı kartı silinsin mi?', text: a.title || a.who || '', ok: 'Sil', danger: true }))) return;
+                list.splice(i, 1); saveBoard(); draw();
+              } }, icon('trash', 'sm'))))));
+      });
+      box.append(h('button', { class: 'btn sm', style: { alignSelf: 'flex-start' }, type: 'button', onclick: () => {
+        list.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: '', who: '', text: '', enabled: true });
+        draw();
+        const ins = box.querySelectorAll('.ach-fields input'); ins[ins.length - 2].focus();
+      } }, icon('plus', 'sm'), 'Başarı ekle'));
+    };
+    draw();
+    return box;
   }
 
   // Duyurular: metin + tarih aralığı
@@ -107,10 +158,14 @@
     b.duty = b.duty || [];
     b.menu = b.menu || [];
     b.countdowns = b.countdowns || [];
+    b.achievements = b.achievements || [];
     const ticker = h('input', { value: b.ticker || '', placeholder: 'Örn. Yarın veli toplantısı 14:00\'te' });
     ticker.oninput = () => { b.ticker = ticker.value; saveBoard(); };
     root.append(pageWrap(pageHead('Duyurular', 'TV\'de görünen içerik. Yazdıklarınız birkaç saniye içinde TV\'ye yansır.'),
       group('Duyurular', [padBox(annEditor(b.announcements))], 'Tarih vermezseniz her gün görünür. Tarihli duyuru, günü gelince kendiliğinden başlar, bitince kalkar.'),
+      group('Başarılar', [padBox(achEditor(b.achievements))], (App.config.display || {}).layout === 'classic'
+        ? 'Başarı kartları Medya düzenlerinde görünür; şu an TV Klasik düzende. Ayarlar › TV ekranı › Düzen.'
+        : 'TV\'de medyaların arasında 12 saniyelik tebrik kartı olarak gösterilir. Fotoğraf isteğe bağlı.'),
       group('Kayan yazı', [h('div', { class: 'set-row stack' }, ticker)]),
       group('Nöbetçi öğretmenler', [padBox(rowsEditor({ list: b.duty, make: () => ({ place: '', name: '' }), empty: 'Henüz nöbetçi yok.', addLabel: 'Nöbetçi ekle', cols: [['place', 'Yer (örn. Zemin kat)', '160px'], ['name', 'Öğretmen']] }))]),
       group('Günün menüsü', [padBox(rowsEditor({ list: b.menu, make: () => '', empty: 'Menü girilmedi.', addLabel: 'Yemek ekle', cols: [[null, 'Yemek']] }))]),

@@ -306,3 +306,25 @@ body.big-count #scr-classic .clock-card { flex: 1 1 auto; min-height: 0; flex-sh
 .mind-info .nx { white-space: nowrap; max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
 .mind-info .nx b { color: var(--accent); font-weight: 800; }
 .mind-info .nx em { font-style: normal; opacity: .8; }
+
+/* ---------- Başarı kartı ---------- */
+/* Kartın içindeki ölçüler kutunun boyutuna göre (cqh/cqw): tam ekranda da yandaki kutuda da orantılı */
+.ach { position: absolute; inset: 0; container-type: size; overflow: hidden; display: flex; align-items: center; gap: 5cqw; padding: 0 7cqw;
+  background: radial-gradient(120% 90% at 15% 10%, #3B2A7A 0%, transparent 60%), radial-gradient(90% 80% at 90% 100%, #7A2E5A 0%, transparent 60%), linear-gradient(135deg, #14163A, #1E1446 55%, #2A1236); color: #fff; }
+.ach::after { content: '🏆'; position: absolute; right: -4cqw; bottom: -10cqh; font-size: 70cqh; opacity: .06; transform: rotate(-12deg); pointer-events: none; }
+.ach-confetti { position: absolute; inset: 0; pointer-events: none; }
+.ach-confetti i { position: absolute; top: -4%; width: 1cqw; height: 1.8cqw; min-width: 6px; min-height: 10px; border-radius: 2px; opacity: .85; animation: achFall linear infinite; }
+@keyframes achFall { from { transform: translateY(0) rotate(0); } to { transform: translateY(115cqh) rotate(540deg); } }
+.ach-photo { position: relative; z-index: 1; flex: 0 0 auto; height: 72cqh; aspect-ratio: 4 / 5; max-width: 42cqw; border-radius: 3cqh; padding: 1.2cqh; background: linear-gradient(135deg, #F7D774, #C9902B); box-shadow: 0 2cqh 6cqh rgba(0,0,0,.45); transform: rotate(-2.5deg); animation: achIn .9s cubic-bezier(.2,.8,.2,1) both; }
+.ach-photo img { width: 100%; height: 100%; object-fit: cover; border-radius: 2.2cqh; display: block; }
+.ach-medal { position: relative; z-index: 1; flex: 0 0 auto; font-size: 38cqh; line-height: 1; filter: drop-shadow(0 2cqh 4cqh rgba(0,0,0,.5)); animation: achIn .9s cubic-bezier(.2,.8,.2,1) both, achBob 4s ease-in-out 1s infinite; }
+@keyframes achBob { 50% { transform: translateY(-2cqh) rotate(3deg); } }
+.ach-text { position: relative; z-index: 1; min-width: 0; flex: 1; }
+.ach-text > * { animation: achUp .8s cubic-bezier(.2,.8,.2,1) both; }
+.ach-tag { display: inline-block; font-weight: 800; letter-spacing: .5cqh; font-size: 3.6cqh; padding: 1cqh 2.2cqh; border-radius: 99px; background: linear-gradient(135deg, #F7D774, #E0A93A); color: #3A2300; animation-delay: .15s; }
+.ach-title { font-size: 9.5cqh; font-weight: 800; line-height: 1.08; margin-top: 3cqh; animation-delay: .3s; overflow-wrap: anywhere; }
+.ach-who { font-size: 6cqh; font-weight: 700; color: #F7D774; margin-top: 2cqh; line-height: 1.15; animation-delay: .45s; }
+.ach-desc { font-size: 4.3cqh; line-height: 1.35; margin-top: 2.6cqh; color: rgba(255,255,255,.85); max-width: 60ch; animation-delay: .6s; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.ach:not(.has-photo) .ach-text { text-align: left; }
+@keyframes achIn { from { opacity: 0; transform: scale(.85) rotate(-6deg); } }
+@keyframes achUp { from { opacity: 0; transform: translateY(4cqh); } }

@@ -9,6 +9,7 @@ function normalize(saved) {
   data.sounds = { ...defaults.sounds, ...(saved.sounds || {}) };
   data.board = { ...defaults.board, ...(saved.board || {}) };
   if (!Array.isArray(data.board.countdowns)) data.board.countdowns = [];
+  if (!Array.isArray(data.board.achievements)) data.board.achievements = [];
   // Duyurular eskiden düz metindi; artık { text, from, to } (tarih aralığı isteğe bağlı)
   data.board.announcements = (data.board.announcements || []).map((a) => (typeof a === 'string' ? { text: a } : a)).filter((a) => a && a.text);
   data.weather = { ...defaults.weather, ...(saved.weather || {}) };
