@@ -255,6 +255,7 @@
     document.body.dataset.name = sz(d.nameSize);
     document.body.dataset.bar = d.barSize || 'medium';
     document.body.dataset.fx = d.mediaFx || 'fade';
+    if (player.cur && (player.box && (player.box.querySelector('.mind') || {}).className) !== 'mind mind-' + (d.mediaIndicator || 'bars')) indicatorBuild();
     document.body.classList.toggle('media-blur', d.mediaBlur !== false);
     document.body.classList.toggle('logo-bg', !!d.logoBg);
     all('js-duty-card').forEach((e) => e.classList.toggle('hide', d.showDuty === false));
@@ -614,9 +615,63 @@
     player.token = null;
     if (player.box) player.box.querySelectorAll('.media-slide').forEach((sl) => { stopVideos(sl); sl.remove(); });
     if (player.el) { stopVideos(player.el); player.el.remove(); player.el = null; }
+    if (player.box) { const old = player.box.querySelector('.mind'); if (old) old.remove(); }
+    player.cur = null;
     player.box = null;
     player.key = '';
   }
+
+  // ---------- Medya göstergesi: hangi medya ne zaman değişecek ----------
+  // line: ince çizgi · bars: hikâye çubukları · ring: köşede sayaç halkası · info: sıra, çubuklar ve sıradaki
+  const RING_LEN = 94.25;
+  function indicatorMode() {
+    return (state && state.display && state.display.mediaIndicator) || 'bars';
+  }
+  function indicatorBuild() {
+    const box = player.box;
+    if (!box) return;
+    let ind = box.querySelector('.mind');
+    if (ind) ind.remove();
+    const mode = indicatorMode();
+    const n = player.list.length;
+    if (mode === 'none' || n < 2 || !player.cur) return;
+    const i = player.cur.idx;
+    ind = document.createElement('div');
+    ind.className = 'mind mind-' + mode;
+    const segs = () => player.list.map((_, k) => '<span class="' + (k < i ? 'done' : k === i ? 'cur' : '') + '">' + (k === i ? '<i></i>' : '') + '</span>').join('');
+    if (mode === 'line') ind.innerHTML = '<i></i>';
+    else if (mode === 'bars') ind.innerHTML = segs();
+    else if (mode === 'ring') ind.innerHTML = '<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" class="bgc"/><circle cx="18" cy="18" r="15" class="fg" transform="rotate(-90 18 18)"/><text x="18" y="23" text-anchor="middle"></text></svg><span>' + (i + 1) + ' / ' + n + '</span>';
+    else {
+      const next = player.list[(i + 1) % n];
+      ind.innerHTML = '<span class="pos">' + (i + 1) + ' / ' + n + '</span><div class="track">' + segs() + '</div><span class="nx">Sıradaki: <b></b> · <em></em></span>';
+      ind.querySelector('.nx b').textContent = next.name || '';
+    }
+    box.appendChild(ind);
+    indicatorTick();
+  }
+  function indicatorTick() {
+    const c = player.cur;
+    const ind = player.box && player.box.querySelector('.mind');
+    if (!c || !ind) return;
+    let p = 0, left = 0;
+    if (c.video) {
+      const d = c.video.duration;
+      if (d && isFinite(d)) { p = c.video.currentTime / d; left = d - c.video.currentTime; }
+    } else {
+      const t = (performance.now() - c.start) / 1000;
+      p = t / c.dur; left = c.dur - t;
+    }
+    p = Math.max(0, Math.min(1, p));
+    left = Math.max(0, Math.ceil(left));
+    const bar = ind.querySelector('.cur i') || ind.querySelector(':scope > i');
+    if (bar) bar.style.transform = 'scaleX(' + p.toFixed(4) + ')';
+    const fg = ind.querySelector('.fg');
+    if (fg) { fg.style.strokeDashoffset = (RING_LEN * p).toFixed(2); ind.querySelector('text').textContent = left; }
+    const em = ind.querySelector('.nx em');
+    if (em) em.textContent = left + ' sn';
+  }
+  setInterval(indicatorTick, 250);
   function playerNext() {
     clearTimeout(player.timer);
     const list = player.list;
@@ -651,6 +706,8 @@
       void slide.offsetWidth;
       slide.classList.add('in');
       player.el = slide;
+      player.cur = { m, idx: player.idx, start: performance.now(), dur: m.type === 'image' ? (m.duration || 10) : 0, video: slide.querySelector('video') };
+      indicatorBuild();
       if (old) {
         old.classList.remove('in');
         old.classList.add('out');

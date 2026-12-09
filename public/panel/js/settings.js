@@ -28,7 +28,7 @@
 
   // ---------- Arama dizini ----------
   const INDEX = [
-    ['Okul adı', 'okul ismi ad', 'school'], ['Okul logosu', 'logo amblem boyut küçük büyük', 'school'], ['Medya geçiş efekti', 'medya geçiş efekt animasyon kayma yakınlaşma bulanık', 'tv'], ['Alt şerit boyutu', 'tam ekran medya şerit bant alt kalın ince', 'tv'], ['Otomatik yedekler', 'yedek geri yükle geri dön otomatik', 'backups'], ['Güncelleme', 'güncelleme sürüm yeni sürüm kur', 'system'], ['Sistem durumu', 'durum sağlık pano ses son zil çalmadı', 'system'], ['Okul adı ve logo boyutu', 'boyut büyüklük küçük orta büyük yazı', 'school'], ['Toplanma alanı', 'acil deprem yangın toplanma', 'school'],
+    ['Okul adı', 'okul ismi ad', 'school'], ['Okul logosu', 'logo amblem boyut küçük büyük', 'school'], ['Medya geçiş efekti', 'medya geçiş efekt animasyon kayma yakınlaşma bulanık', 'tv'], ['Medya göstergesi', 'gösterge çubuk sayaç ilerleme sıradaki medya süre', 'tv'], ['Alt şerit boyutu', 'tam ekran medya şerit bant alt kalın ince', 'tv'], ['Otomatik yedekler', 'yedek geri yükle geri dön otomatik', 'backups'], ['Güncelleme', 'güncelleme sürüm yeni sürüm kur', 'system'], ['Sistem durumu', 'durum sağlık pano ses son zil çalmadı', 'system'], ['Okul adı ve logo boyutu', 'boyut büyüklük küçük orta büyük yazı', 'school'], ['Toplanma alanı', 'acil deprem yangın toplanma', 'school'],
     ['PIN değiştir', 'pin şifre parola güvenlik', 'security'],
     ['TV teması', 'tema renk koyu açık gece gündüz', 'tv'], ['Vurgu rengi', 'renk vurgu', 'tv'], ['Ekran düzeni', 'düzen medya klasik tam ekran', 'tv'],
     ['Ekranda görünenler', 'nöbetçi menü hava geri sayım günün sözü atasözü deyim medya', 'tv'],
@@ -162,6 +162,7 @@
       group('Düzen', [padBox(layouts)], noMedia ? 'Medya eklenmediyse TV her zaman Klasik düzende görünür. Medya: Duyurular sayfası.' : null),
       group('Medya', [
         selectRow('Geçiş efekti', 'Bir afiş ya da videodan diğerine geçerken', [['fade', 'Yumuşak geçiş'], ['slide', 'Kayarak'], ['zoom', 'Yavaş yakınlaşma']], d.mediaFx || 'fade', (v) => putDisplay({ mediaFx: v }, 'Kaydedildi')),
+        selectRow('Gösterge', 'Sıradaki medyaya ne kadar kaldığını gösterir', [['bars', 'Çubuklar (üstte, her medya bir parça)'], ['line', 'İnce çizgi (altta)'], ['ring', 'Köşede sayaç'], ['info', 'Bilgi satırı (sıra ve sıradaki)'], ['none', 'Gösterme']], d.mediaIndicator || 'bars', (v) => putDisplay({ mediaIndicator: v }, 'Kaydedildi')),
         switchRow('Kenarları bulanık doldur', 'Dikey afiş ve videolarda siyah boşluk yerine bulanık arka plan', d.mediaBlur !== false, (v) => putDisplay({ mediaBlur: v }, 'Kaydedildi')),
         setRow({ title: 'Alt şerit boyutu', sub: 'Tam ekran medya düzeninde saat ve kayan yazı şeridi', control: segmented([['small', 'İnce'], ['medium', 'Orta'], ['large', 'Kalın']], d.barSize || 'medium', (v) => putDisplay({ barSize: v }, 'Kaydedildi')) })]),
       group('Ekranda görünenler', [

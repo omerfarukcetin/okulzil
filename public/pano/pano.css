@@ -281,3 +281,28 @@ body.big-count #scr-classic .clock-card { flex: 1 1 auto; min-height: 0; flex-sh
 .dim-info { position: absolute; left: var(--dx, 50%); top: var(--dy, 50%); transform: translate(-50%, -50%); text-align: center; color: #3b4250; transition: left 2s, top 2s; }
 .dim-clock { font-size: 64px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 1px; }
 .dim-text { font-size: 18px; margin-top: 4px; color: #333a46; }
+
+/* ---------- Medya göstergesi ---------- */
+.mind { position: absolute; z-index: 6; pointer-events: none; }
+.mind i { display: block; height: 100%; width: 100%; transform-origin: left center; transform: scaleX(0); transition: transform .25s linear; }
+/* A: ince çizgi (kutunun altında) */
+.mind-line { left: 0; right: 0; bottom: 0; height: 5px; background: rgba(255,255,255,.18); }
+.mind-line i { background: var(--accent); }
+/* B: hikâye çubukları (üstte) */
+.mind-bars { left: 22px; right: 22px; top: 14px; display: flex; gap: 6px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
+.mind-bars span, .mind-info .track span { flex: 1; height: 5px; border-radius: 3px; background: rgba(255,255,255,.35); overflow: hidden; }
+.mind-bars span.done, .mind-info .track span.done { background: rgba(255,255,255,.95); }
+.mind-bars .cur i { background: #fff; }
+/* C: köşede sayaç halkası */
+.mind-ring { right: 18px; top: 16px; display: flex; align-items: center; gap: 10px; background: rgba(0,0,0,.55); color: #fff; border-radius: 999px; padding: 6px 16px 6px 6px; font-weight: 700; font-size: 18px; }
+.mind-ring svg { width: 36px; height: 36px; }
+.mind-ring .bgc { fill: none; stroke: rgba(255,255,255,.25); stroke-width: 4; }
+.mind-ring .fg { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 94.25; stroke-dashoffset: 0; transition: stroke-dashoffset .25s linear; }
+.mind-ring text { fill: #fff; font-size: 13px; font-weight: 800; }
+/* D: alt bilgi satırı */
+.mind-info { left: 0; right: 0; bottom: 0; height: 46px; display: flex; align-items: center; gap: 14px; padding: 0 22px; background: linear-gradient(transparent, rgba(0,0,0,.7)); color: #fff; font-size: 16px; font-weight: 600; }
+.mind-info .track { flex: 1; display: flex; gap: 6px; }
+.mind-info .track .cur i { background: var(--accent); }
+.mind-info .nx { white-space: nowrap; max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
+.mind-info .nx b { color: var(--accent); font-weight: 800; }
+.mind-info .nx em { font-style: normal; opacity: .8; }

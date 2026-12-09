@@ -632,6 +632,7 @@ function startServer({ dataDir, port, bundledSoundsDir, updater, appVersion }) {
       for (const k of ['showDuty', 'showMenu', 'mediaOnlyBreaks', 'showWeather', 'showCountdown']) if (typeof b[k] === 'boolean') d[k] = b[k];
       for (const k of ['logoSize', 'nameSize', 'barSize']) if (['small', 'medium', 'large'].includes(b[k])) d[k] = b[k];
       if (['fade', 'slide', 'zoom'].includes(b.mediaFx)) d.mediaFx = b.mediaFx;
+      if (['none', 'line', 'bars', 'ring', 'info'].includes(b.mediaIndicator)) d.mediaIndicator = b.mediaIndicator;
       if (typeof b.mediaBlur === 'boolean') d.mediaBlur = b.mediaBlur;
       if (typeof b.logoBg === 'boolean') d.logoBg = b.logoBg;
       if (b.anthemScreen && typeof b.anthemScreen === 'object') {

@@ -343,6 +343,7 @@
     "nameSize": "medium",
     "barSize": "medium",
     "mediaFx": "fade",
+    "mediaIndicator": "bars",
     "mediaBlur": true,
     "logoBg": false,
     "status": {
