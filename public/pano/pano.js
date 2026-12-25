@@ -740,12 +740,19 @@
     const post = (url, body) => { if (!PREVIEW) fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => {}); };
     const skip = (err) => {
       if (player.token !== token) return; // bu sırada başka medyaya geçilmiş: hata sayılmaz
-      if (err && err.name === 'AbortError') return; // oynatma bizim tarafımızdan durduruldu
+      if (err && err.name === 'AbortError') { // oynatma kesildi: bildirmeden sıradakine geç (takılıp kalmasın)
+        if (!slide.classList.contains('in')) slide.remove();
+        clearTimeout(player.timer);
+        player.timer = setTimeout(playerNext, 1000);
+        return;
+      }
       // Oynatılamayan medyayı panele bildir (örn. bu bilgisayarın çözemediği video biçimi)
       const v = slide.querySelector('video') || pending;
       const me = v && v.error;
       const reason = me ? ['', 'iptal', 'ağ hatası', 'çözülemedi (decode)', 'biçim desteklenmiyor'][me.code] + (me.message ? ': ' + me.message : '') : err && err.name ? 'oynatılamadı: ' + err.name : m.type === 'image' ? 'resim açılamadı' : 'oynatılamadı';
       post('/api/media-error', { id: m.id, reason });
+      if (!slide.classList.contains('in')) slide.remove(); // gösterilmemiş boş slayt kalmasın
+      if (/creating media player|PIPELINE_ERROR_INITIALIZATION/i.test(reason)) setTimeout(() => softReload('oynatıcı oluşturulamadı'), 1500);
       clearTimeout(player.timer);
       player.timer = setTimeout(playerNext, list.length > 1 ? 300 : 5000);
     };
@@ -795,20 +802,14 @@
       };
       img.src = src;
     } else {
-      const el = document.createElement('video');
-      // Videolar HER ZAMAN sessiz: bilgisayar zil sistemine bağlı
-      el.muted = true;
-      el.defaultMuted = true;
-      el.volume = 0;
-      el.setAttribute('muted', '');
-      el.onvolumechange = () => { if (!el.muted || el.volume > 0) { el.muted = true; el.volume = 0; } };
-      el.playsInline = true;
-      el.className = 'media-el';
+      // Video öğeleri yeniden kullanılır: her medya için yenisini oluşturmak tarayıcının oynatıcı sınırını
+      // günler içinde doldurup "error creating media player" hatasına sebep oluyordu.
+      const el = takeVideo();
       el.onended = playerNext;
       el.onerror = () => skip();
       let shown = false;
       pending = el;
-      el.addEventListener('playing', () => {
+      el.onplaying = () => {
         if (shown) return;
         shown = true;
         if (player.token !== token) { el.pause(); el.removeAttribute('src'); el.load(); return; } // artık gösterilmeyecek
@@ -828,7 +829,7 @@
         const tctx = tiny.getContext('2d');
         let front = 0;
         const grab = () => {
-          if (!el.getAttribute('src')) return clearInterval(grabTimer); // video durduruldu
+          if (!slide.isConnected) return clearInterval(grabTimer); // slayt kalktı
           if (el.readyState < 2 || !el.videoWidth || document.hidden) return;
           // Videonun ortasından ekran oranında (16:9) bir parça al: dikey videoda kenarlar uzamasın
           const vw = el.videoWidth, vh = el.videoHeight;
@@ -848,7 +849,11 @@
         setTimeout(grab, 50);
         slide.append(bg, el);
         reveal();
-      });
+      };
+      // Video, görünmez haldeki yeni slaytın içinde (sayfada) yüklenir; sayfa dışında bekleyen bir öğe
+      // yeniden kullanıldığında tarayıcı oynatmayı kesebiliyor.
+      slide.appendChild(el);
+      if (!slide.isConnected) box.appendChild(slide);
       el.src = src;
       el.play().catch(skip);
       player.timer = setTimeout(playerNext, 30 * 60 * 1000); // güvenlik: takılırsa geç
@@ -857,6 +862,51 @@
   function stopVideos(root) {
     root.querySelectorAll('video').forEach((v) => { v.pause(); v.removeAttribute('src'); v.load(); });
   }
+  // 3 video öğesi sırayla kullanılır (şu an görünen, kaybolmakta olan ve yüklenmekte olan)
+  const videoPool = [];
+  let videoTurn = 0;
+  function takeVideo() {
+    let el = videoPool[videoTurn % 3];
+    videoTurn++;
+    if (!el) {
+      el = document.createElement('video');
+      // Videolar HER ZAMAN sessiz: bilgisayar zil sistemine bağlı
+      el.muted = true;
+      el.defaultMuted = true;
+      el.volume = 0;
+      el.setAttribute('muted', '');
+      el.onvolumechange = () => { if (!el.muted || el.volume > 0) { el.muted = true; el.volume = 0; } };
+      el.playsInline = true;
+      el.className = 'media-el';
+      videoPool.push(el);
+    } else {
+      el.onplaying = el.onended = el.onerror = null;
+      el.pause();
+      el.removeAttribute('src');
+      el.load();
+      el.remove();
+    }
+    return el;
+  }
+
+  // Güvenlik ağı: tarayıcı yeni oynatıcı oluşturamıyorsa (uzun süre açık kalmadan) panoyu yenile.
+  // Ayrıca pano 20 saatten uzun açıksa, ekran karartılmışken ya da gece 03:00'te kendini tazeler.
+  const startedAt = Date.now();
+  function softReload(why) {
+    try {
+      const last = Number(sessionStorage.getItem('panoReloadAt') || 0);
+      if (Date.now() - last < 10 * 60 * 1000) return; // 10 dk içinde ikinci kez yenileme
+      sessionStorage.setItem('panoReloadAt', String(Date.now()));
+    } catch (e) { /* yoksay */ }
+    if (screen !== 'normal') return; // tören ya da alarm sürüyorsa bekle
+    console.log('Pano yenileniyor: ' + why);
+    location.reload();
+  }
+  setInterval(() => {
+    if (PREVIEW || Date.now() - startedAt < 20 * 3600 * 1000) return;
+    const hr = new Date().getHours();
+    if (dimmed || hr === 3) softReload('uzun süredir açık');
+  }, 5 * 60 * 1000);
 
 
   // ---------- Overlay ----------
